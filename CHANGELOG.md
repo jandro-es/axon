@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.8.1] — 2026-08-30
+
+**Updates find their way home again.** A patch release: no schema change
+(stays v7), no new FR, no new ADR, no new built-in automation (still 26). The
+daemon change is one fix, and it is the one that matters — `axon update` had
+gone silent for every install as soon as a Companion release became the newest
+tag. The Companion entries below shipped separately as `companion-v0.3.0`; the
+daemon binary is untouched by them.
+
 ### Added
 
 - **macOS share extension (Companion, CFR-96…99)** — "Axon" in the system
@@ -44,6 +53,18 @@ All notable changes to this project are documented here. The format is based on
   it was missed at the 0.3.0 cut, which is why this is now enforced in code.
   *The flag has also been restored on the repo, so installs predating this fix
   can see updates again without needing it.*
+- **Companion's CI could not link the share extension.** Every build since the
+  appex landed failed with `Undefined symbols: _AxonShare_main, referenced from
+  _main in command-line-aliases-file`, while the same commit built locally on
+  Xcode 27 — so the released 0.3.0 app was never affected, only CI. The cause
+  was a SwiftPM build-system difference, not an SDK one: the classic build
+  system (the default through Xcode 26) links every executable target with
+  `-alias _AxonShare_main _main`, a symbol the compiler emits only for a target
+  with top-level code or an `@main` type, and an appex deliberately has neither
+  because it enters at `NSExtensionMain`. `AxonShare` now defines that symbol in
+  a `main.swift` that never runs; `-e _NSExtensionMain` still selects the real
+  entry point, verified in `LC_MAIN` on both toolchains. *No Companion version
+  bump — the shipped appex behaves identically.*
 
 ## [1.8.0] — 2026-08-21
 
@@ -1282,7 +1303,8 @@ The initial feature-complete build, implemented in phases against
   `config get/set`. *(PDF ingestion, the api_key adapter and `config get/set`
   were implemented in 0.10.0.)*
 
-[Unreleased]: https://github.com/jandro-es/axon/compare/v1.8.0...HEAD
+[Unreleased]: https://github.com/jandro-es/axon/compare/v1.8.1...HEAD
+[1.8.1]: https://github.com/jandro-es/axon/releases/tag/v1.8.1
 [1.8.0]: https://github.com/jandro-es/axon/releases/tag/v1.8.0
 [1.7.0]: https://github.com/jandro-es/axon/releases/tag/v1.7.0
 [1.6.0]: https://github.com/jandro-es/axon/releases/tag/v1.6.0
