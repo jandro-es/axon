@@ -30,11 +30,13 @@ let package = Package(
         // testable part lives in AxonKit.
         //
         // The linker flag is load-bearing: an appex's entry point is
-        // NSExtensionMain, not main(), which is why this target has no
-        // main.swift. It MUST be spelled through -Xlinker; passing "-e" to
-        // swiftc directly makes it evaluate the symbol name as Swift source
-        // ("cannot find '_NSExtensionMain' in scope"). unsafeFlags is legal
-        // because Companion is a root package, never a dependency.
+        // NSExtensionMain, not main(). It MUST be spelled through -Xlinker;
+        // passing "-e" to swiftc directly makes it evaluate the symbol name as
+        // Swift source ("cannot find '_NSExtensionMain' in scope"). unsafeFlags
+        // is legal because Companion is a root package, never a dependency.
+        //
+        // The target still carries a main.swift that is never executed — see
+        // the comment in that file for why the link needs the symbol.
         .executableTarget(
             name: "AxonShare",
             dependencies: ["AxonKit"],
