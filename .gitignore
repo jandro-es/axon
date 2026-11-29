@@ -34,3 +34,8 @@ pnpm-debug.log*
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Local state written by agent tooling (ruflo / claude-flow hooks) wherever a
+# session's working directory happens to be — never project content.
+.claude-flow/
+.swarm/
