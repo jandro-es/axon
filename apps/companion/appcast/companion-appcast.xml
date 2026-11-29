@@ -3,6 +3,15 @@
     <channel>
         <title>Axon</title>
         <item>
+            <title>0.3.1</title>
+            <pubDate>Sun, 29 Nov 2026 19:58:44 +0000</pubDate>
+            <link>https://github.com/jandro-es/axon</link>
+            <sparkle:version>4</sparkle:version>
+            <sparkle:shortVersionString>0.3.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/jandro-es/axon/releases/download/companion-v0.3.1/Axon-0.3.1.zip" length="4121879" type="application/octet-stream" sparkle:edSignature="Ij5Kb0abGx1CRLgwmRKz5krT3MPEs9Wh6iJre9I8xwupQnEMv+lhqM8+hMgF9xRluzzqTZHupdAypCcdM3hIBw=="/>
+        </item>
+        <item>
             <title>0.3.0</title>
             <pubDate>Fri, 21 Aug 2026 18:19:53 +0100</pubDate>
             <link>https://github.com/jandro-es/axon</link>
@@ -19,15 +28,6 @@
             <sparkle:shortVersionString>0.2.0</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
             <enclosure url="https://github.com/jandro-es/axon/releases/download/companion-v0.2.0/Axon-0.2.0.zip" length="3276976" type="application/octet-stream" sparkle:edSignature="qQru/dP3qjiEcUdrue2WA64Ca5UB6P6MX159XXBHJ7r2B2lN3dND1VzgL9AEIzcW5cMlx17A62xj0cv3EnVGAw=="/>
-        </item>
-        <item>
-            <title>0.1.0</title>
-            <pubDate>Sun, 16 Aug 2026 20:44:04 +0100</pubDate>
-            <link>https://github.com/jandro-es/axon</link>
-            <sparkle:version>1</sparkle:version>
-            <sparkle:shortVersionString>0.1.0</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-            <enclosure url="https://github.com/jandro-es/axon/releases/download/companion-v0.1.0/Axon-0.1.0.zip" length="3097762" type="application/octet-stream" sparkle:edSignature="vkBk6mmETfTBiuCtWcVzJFihIP7Dwg8BdJuVIMgsgnS/+9yhnS+uPvL+HdW0I3BTrKXA3nAFTfcLglwCH8q+Bg=="/>
         </item>
     </channel>
 </rss>
