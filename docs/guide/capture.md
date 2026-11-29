@@ -1,72 +1,104 @@
 # Capturing things
 
 How to get things into your vault: a thought, a web page, a file, a feed, a
-recording. Everything on this page ends the same way — a clean, linked,
+recording. However it arrives, it ends up the same way: a clean, linked,
 searchable note.
 
-## The basics
+## The basics: your inbox
 
-Drop a thought into `00-Inbox/` or today's daily note, in Obsidian, as normal.
-No AXON command is needed. The `capture` automation goes further: a bare URL
-pasted into an inbox note is ingested automatically, and a non-Markdown file
-dropped into `00-Inbox/` is ingested and archived — the inbox is a funnel, not a
-graveyard.
+Write a thought in `00-Inbox/` or in today's daily note, in Obsidian, as you
+normally would. You do not need AXON for that.
 
-To bring something in right now, from Terminal:
+The `capture` automation then does two things for you, every five minutes:
+
+- **A link on a line by itself in an inbox note** is fetched and saved as a
+  proper note.
+- **A file dropped into `00-Inbox/`** (a PDF, an image) is turned into a note,
+  and the original is filed away in `04-Archive/Capture/`.
+
+So the inbox empties itself.
+
+## Save something right now
+
+From Terminal:
 
 ```bash
-axon ingest https://example.com/some-article
-axon ingest ~/Downloads/paper.md
+axon ingest https://example.com/article            # a web page
+axon ingest ./notes/meeting.md                     # a text or Markdown file
+axon ingest ./papers/report.pdf                    # a PDF
+axon ingest https://example.com/article --dry-run  # show the note it would write and the cost; change nothing
 ```
 
-## Capture from anywhere (browser + Shortcuts)
+The note is written to `03-Resources/Knowledge/`.
 
-With the dashboard running (`dashboard.capture_enabled` is on by default), you
-can drop a page or selection straight into your inbox. AXON writes it to
-`00-Inbox/` and the `capture` automation ingests it on its next tick — no model
-call happens at capture time.
+![What happens to something you save](../diagrams/ingestion-pipeline.svg)
 
-**Bookmarklet.** With AXON running, open
-**http://127.0.0.1:7777/capture/setup** (adjust the port if you changed
-`dashboard.port`) and drag the **Capture to AXON** button to your bookmarks
-bar. Clicking it on any page opens a small AXON tab that captures the URL,
-title, and any selected text, then closes itself.
+What AXON does with it, and what you can rely on:
 
-The bookmarklet carries a token unique to your install, and AXON ignores
+- **It keeps only the content.** Menus, adverts and page furniture are
+  removed, and the rest becomes clean Markdown.
+- **Sensitive text is removed first.** Anything matching your
+  `redaction_rules` is taken out, the title included, before the note is
+  stored or anything reaches a model.
+- **Saving the same thing twice does nothing.** If the content has not
+  changed, AXON reports "skipped".
+- **Links to related notes are suggested, not added.** They appear on the
+  Review tab for you to accept.
+- **Only allowed sites are fetched.** `ingest_domains_allow` lists them. On a
+  work profile nothing is fetched until you add a site. Redirects to other
+  sites are checked the same way.
+- **Files on your computer can only be saved by you.** Typing `axon ingest`
+  with a file works. Claude, using AXON's tools, cannot do it, so a web page
+  that tried to talk Claude into reading your private files would get nowhere.
+- **Temporary failures are retried** twice. A page that turns out to be a
+  login screen, or that refuses access, fails with an explanation instead of
+  saving a useless note.
+
+## Save from your browser
+
+While AXON is running you can send the page you are reading straight to your
+inbox. Nothing is sent to Claude at that moment; the page is saved properly
+within a few minutes.
+
+**A bookmark button.** Open **<http://127.0.0.1:7777/capture/setup>** (change
+the port if you changed `dashboard.port`) and drag **Capture to AXON** to your
+bookmarks bar. Click it on any page: a small AXON tab opens, saves the page's
+address, title and any text you selected, and closes.
+
+The button carries a code unique to your installation, and AXON ignores
 capture links that do not have it. Without that, any website could write into
 your inbox just by sending your browser to the capture address. Two things
 follow:
 
-- **A bookmarklet installed before this change has no token and no longer
-  works.** The capture tab says so and links to the setup page; replace the old
+- **A button installed before AXON 1.9.0 has no code and no longer works.**
+  The capture tab says so and links to the setup page. Replace the old
   bookmark with the new one.
-- A page you click the bookmarklet *on* can see the token (a bookmarklet runs
-  inside that page), so use it on pages you mean to capture. To replace the
-  token, delete `capture-token` in the profile's data directory
-  (`~/.axon/profiles/<profile>/`), restart AXON, and install the bookmarklet
-  again from the setup page.
+- **A page you click the button on can see the code**, because the button
+  runs inside that page. So use it on pages you mean to save. To get a new
+  code, delete the file `capture-token` in your profile's folder
+  (`~/.axon/profiles/<profile>/`), restart AXON, and install the button again
+  from the setup page.
 
-**From the Share sheet (macOS, Companion 0.3.0+).** Install the Companion
-into `/Applications` and launch it once, then switch **Axon** on under System
-Settings → General → Login Items & Extensions → **Sharing**. (Companion
-Settings → General shows whether it is on, and offers a button that takes you
-there.) After that, **Share → Axon** from Safari or any other app opens a small
-panel with the page title, its URL and an editable note pre-filled with your
-selection; pressing ⏎ writes the note into `00-Inbox/`, and the `capture`
-automation ingests it on the next tick. If the daemon is stopped, or the
-profile has capture switched off, the panel says so and keeps your text so you
-can retry. Files and images are not shared this way — use watch-folders for
-those.
+**The Mac Share menu** (needs the Companion app, 0.3.0 or later). Install the
+Companion in Applications and open it once. Then switch **Axon** on under
+System Settings → General → Login Items & Extensions → **Sharing**. (The
+Companion's Settings → General shows whether it is on, with a button that
+takes you there.) After that, **Share → Axon** in Safari or any other app
+opens a small panel with the page's title and address and a note already
+filled with your selection. Press ⏎ to save it to your inbox. If AXON is not
+running, or capture is switched off, the panel says so and keeps your text so
+you can try again. Files and images cannot be shared this way; use a watched
+folder for those (below).
 
-**macOS Shortcuts / curl.** For a share-sheet Shortcut, add a *Get Contents of
-URL* action:
+**Mac Shortcuts, or a script.** In a Shortcut, add a *Get Contents of URL*
+action with:
 
 - URL: `http://127.0.0.1:7777/api/capture`
 - Method: `POST`
-- Headers: `Content-Type: application/json`, `X-Axon-Capture: 1`
+- Headers: `Content-Type: application/json` and `X-Axon-Capture: 1`
 - Request Body (JSON): `{ "url": <Shortcut Input> }`
 
-The same request from a terminal:
+The same thing from Terminal:
 
 ```bash
 curl -sS http://127.0.0.1:7777/api/capture \
@@ -74,13 +106,13 @@ curl -sS http://127.0.0.1:7777/api/capture \
   -d '{"url":"https://example.com/article","title":"Something to read"}'
 ```
 
-Set `dashboard.capture_enabled: false` to turn the endpoint off entirely.
+To switch all of this off, set `dashboard.capture_enabled: false`.
 
-## Drop files in from anywhere
+## Drop files into a folder
 
-You do not have to open Obsidian to file something. List a folder under
-`capture.watch_folders` and anything you drop there is pulled in on the next
-capture tick (every five minutes by default):
+You do not have to open Obsidian to file something. Name a folder under
+`capture.watch_folders`, and anything you put in it is collected within five
+minutes:
 
 ```yaml
 capture:
@@ -88,94 +120,106 @@ capture:
     - "/Users/me/Downloads/axon"
 ```
 
-Make the folder, drop a PDF in it, and within five minutes the content is in
-your knowledge base and the original file is in `04-Archive/Capture/` — the
-file is moved, so the folder empties itself and nothing is ever processed
-twice. Paths must be absolute and outside the vault; AXON refuses system and
-home roots (`$HOME`, `/`, `/etc`, `~/.ssh`, …) at config load, because a
-watch folder is a drop-box, not a place to point at your whole disk. Symlinks
-are never followed, and a file that is still being written is left alone until
-it stops changing. `axon doctor` tells you if a watched folder has gone
-missing.
+Create the folder and drop a PDF in. Shortly afterwards its content is a note
+in your vault and the file itself is in `04-Archive/Capture/`. The file is
+*moved*, so the folder empties itself and nothing is handled twice.
+
+The rules:
+
+- The folder must be given as a full path, and must be outside your vault.
+- AXON refuses folders that are too broad (your home folder, `/`, `/etc`,
+  `~/.ssh` and similar). A watched folder is a drop-box, not a way to point
+  AXON at your whole disk.
+- Shortcuts to files elsewhere (symlinks) are never followed.
+- A file that is still being written is left alone until it stops changing.
+- `axon doctor` tells you if a watched folder has gone missing.
 
 ## Images and screenshots
 
-`axon ingest photo.png` (CLI-only, never agent-reachable) turns an image into
-a searchable note: text is recovered **OCR-first**, and when the OCR text is
-sparse a local **vision** model describes the image instead. `ingestion.vision`
-selects the provider: `off` (default), `ollama:<vision-model>` (e.g.
-`ollama:qwen2.5vl`), `apple` (macOS 27 on-device via the `fm` CLI), or
-`apple:pcc` (Private Cloud Compute — requires `models.pcc_enabled: true`, and
-note that redaction rules apply to text, not pixels: PCC vision sends the
-**unredacted image bytes** to Apple-operated compute, which is why it is a
-deliberate, explicit mode and never a fallback). Vision is a budget-exempt
-local perception call — it never touches your Claude budget — and a vision
-failure defers to whatever text OCR recovered — when OCR found nothing, the
-ingest reports the vision provider's actual error instead of writing an
-empty note. The
-original image is copied (never moved) into the vault's attachments folder.
+`axon ingest photo.png` turns an image into a searchable note. AXON first
+reads any text in the image. If there is little text, it can ask a model
+running on your Mac to describe the picture instead. Only you can do this
+from Terminal; Claude cannot.
 
-## Feed subscriptions (RSS / Atom)
+The `ingestion.vision` setting chooses how pictures are described:
 
-Standing sources feed the same pipeline. Subscribe from the CLI — the feed is
-fetched and parsed to verify it, its host checked against the ingest policy,
-and the config edited comment-preservingly:
+| Setting | Meaning |
+|---|---|
+| `off` | Text only. This is the default. |
+| `ollama:<model>` | A vision model in Ollama, for example `ollama:qwen2.5vl`. |
+| `apple` | Apple's on-device model (macOS 27). |
+| `apple:pcc` | Apple's Private Cloud Compute. Needs `models.pcc_enabled: true`. |
 
-```bash
-axon subscribe https://example.com/feed.xml        # verify + add (refused if the host isn't allowed; --allow opts it in)
-axon subscribe list                                # feeds + seen-state
-axon subscribe remove https://example.com/feed.xml # drop feed + seen-state (re-subscribing re-baselines)
-```
+About `apple:pcc`: redaction rules remove sensitive *text*, and a picture is
+not text. In this mode the **original image is sent to Apple's servers**
+unredacted. That is why it is something you choose deliberately, and AXON
+never falls back to it.
 
-The `subscriptions` automation polls hourly: **subscribe-from-now** (no
-backfill flood), at most `max_per_tick` items per feed per tick, each item
-attempted once, and conditional GETs (`ETag`/`If-Modified-Since`) make an
-unchanged feed a free `304` skip. New items become ordinary knowledge notes —
-searched, resurfaced, and synthesized into the weekly digest.
+Describing a picture never uses your Claude allowance. If the description
+fails, AXON keeps whatever text it read; if it read none, it reports the
+error instead of saving an empty note. The original image is copied (not
+moved) into your vault's attachments folder.
 
-Search fuses **FTS5/bm25** (lexical) with **brute-force cosine** over embeddings
-(semantic), ranked by reciprocal-rank fusion:
+## Feeds
+
+AXON can follow a website's feed (RSS or Atom) and save new items as they
+appear.
 
 ```bash
-axon search "how does hybrid retrieval work"
+axon subscribe https://example.com/feed.xml        # check the feed and add it
+axon subscribe list                                # your feeds and what has been seen
+axon subscribe remove https://example.com/feed.xml # stop following it
 ```
 
-Rebuild derived state from the vault any time (the DB is disposable):
+Adding a feed checks that it works and that its site is one AXON is allowed
+to fetch from. If the site is not allowed, AXON refuses; add `--allow` to
+allow it at the same time.
 
-```bash
-axon reindex               # notes mirror + link graph
-axon reindex --embeddings  # also re-embed (after a model change / to back-fill pending vectors)
-```
+The `subscriptions` automation checks your feeds every hour.
 
-## Sources behind SSO (Confluence, internal wikis)
+- **Only new items are saved.** Subscribing does not pull in the feed's whole
+  history.
+- **There is a limit per check** (`max_per_tick` items for each feed), and
+  each item is tried once.
+- **A feed with nothing new costs nothing.**
 
-The daemon cannot reuse your browser session — give it its own credential,
-scoped to that domain only (it is never sent to any other host, including
-redirect targets):
+New items become ordinary notes: searchable, suggested as connections, and
+included in the weekly digest.
+
+## Pages behind a company login
+
+AXON cannot use your browser's login. For a site such as Confluence or an
+internal wiki, give AXON its own access for that one site. It is never sent
+anywhere else, not even to a site the page redirects to.
 
 ```yaml
 ingestion:
   auth:
     - domain: acme.atlassian.net
-      header: Authorization            # default
-      value: "env:CONFLUENCE_AUTH"     # secret ref — never inline tokens in config.yaml
+      header: Authorization            # this is the default
+      value: "env:CONFLUENCE_AUTH"     # the name of a secret, never the secret itself
 ```
 
-with `.env` holding e.g. `CONFLUENCE_AUTH="Basic <base64 of email:api-token>"`
-(Confluence Cloud) or `CONFLUENCE_AUTH="Bearer <personal-access-token>"`
-(Server/DC). For a one-off, `axon ingest <url> --header 'Authorization: Bearer …'`
-applies the header to that URL's own domain only.
+Then put the secret in `~/.axon/.env`, for example
+`CONFLUENCE_AUTH="Basic <base64 of email:api-token>"` (Confluence Cloud) or
+`CONFLUENCE_AUTH="Bearer <personal-access-token>"` (Confluence Server or Data
+Center).
 
-**Confluence page URLs get a further upgrade:** once authenticated, AXON
-fetches the page through the Confluence REST API (clean storage HTML) instead
-of the JavaScript app shell — which is why unauthenticated Confluence ingests
-used to come back empty. Wiki-style pages that the article extractor rejects
-also fall back to full-page conversion rather than yielding nothing.
+For a single page, you can pass it on the command line instead:
+`axon ingest <url> --header 'Authorization: Bearer …'`. It is used for that
+page's own site only.
 
-## Ingest a voice memo
+With access set up, AXON reads Confluence pages through Confluence's own
+interface, which returns the page's real content. (Without it, a Confluence
+page comes back empty, because the content is loaded by the page after it
+opens.) Wiki pages that do not look like articles are converted whole instead
+of being dropped.
 
-Install [whisper.cpp](https://github.com/ggerganov/whisper.cpp), point AXON at
-a model, and audio becomes an ordinary note:
+## Voice memos and recordings
+
+Install [whisper.cpp](https://github.com/ggerganov/whisper.cpp), a free
+program that turns speech into text on your own computer, and tell AXON which
+model to use:
 
 ```yaml
 ingestion:
@@ -184,22 +228,22 @@ ingestion:
     max_minutes: 120
 ```
 
-Then `axon ingest ~/Recordings/standup.m4a` — or just drop the file in a
-watched folder. The transcript becomes a source note you can search and cite
-like anything else, redacted by your `redaction_rules` on the way in, and the
-recording itself is archived beside it under `Knowledge/attachments` (copied,
-never moved out of your way).
+Then run `axon ingest ~/Recordings/standup.m4a`, or just drop the recording
+into a watched folder. The transcript becomes a note you can search and quote
+like any other, with your `redaction_rules` applied. The recording itself is
+kept next to it, in `Knowledge/attachments` (copied, not moved).
 
-Transcription runs entirely on your machine — no audio leaves it. It is also
-slow and CPU-bound, so recordings longer than `max_minutes` are refused, as are
-very large files. In that case, and when STT is switched off entirely, the
-recording is still archived and a flagged note lands in `00-Inbox` tagged
-`#needs-transcript` explaining why — nothing is lost and nothing fails.
+- **No audio leaves your machine.**
+- **It is slow.** Recordings longer than `max_minutes`, and very large files,
+  are not transcribed.
+- **Nothing is lost when it cannot transcribe.** If a recording is too long,
+  or transcription is switched off, the recording is still kept and a note
+  appears in `00-Inbox` tagged `#needs-transcript`, saying why.
 
-## Turn a meeting recording into commitments
+## From a meeting recording to a to-do list
 
-Once a recording is a note, the machinery you already have does the rest. Turn
-on `action-extract` alongside STT:
+Once a recording is a note, AXON can pull the commitments out of it. Switch on
+`action-extract` as well:
 
 ```yaml
 automations:
@@ -208,19 +252,26 @@ automations:
 
 Then:
 
-1. `axon ingest standup.m4a` — the transcript becomes a source note.
-2. `action-extract` reads recently-changed notes and proposes the commitments
-   it finds: `action "Send the migration plan by Friday" from [[…/standup]]`.
-3. Accept it in the dashboard's review queue, and a real checkbox appears in
-   that note's `axon:tasks` block.
+1. `axon ingest standup.m4a` turns the recording into a note.
+2. `action-extract` reads recently changed notes and suggests the commitments
+   it finds, for example: `action "Send the migration plan by Friday" from
+   [[…/standup]]`.
+3. Accept a suggestion on the Review tab, and a real checkbox appears in that
+   note, in its `axon:tasks` section.
 
-Nothing is written to your notes until you accept. The proposal cites the
-transcript, so the commitment stays one click from what was actually said.
+Nothing is written to your notes until you accept. Each suggestion names the
+transcript it came from, so you are one click from what was actually said.
 
-Two things worth knowing. **`action-extract` is the one GTD automation that
-spends tokens** — one routine-tier call per changed note, bounded by its
-`budget_tokens` — which is why it ships off. And it reads *every* recently
-changed note, not just transcripts; that is the point, but it means turning it
-on for meetings also turns it on for everything else you edit.
+Two things to know:
+
+- **This is the one task feature that uses Claude**: one request for each
+  changed note, limited by its `budget_tokens`. That is why it is off by
+  default.
+- **It reads every recently changed note**, not only transcripts. That is the
+  point, but it means switching it on for meetings switches it on for
+  everything else you edit too.
+
+See [Reviewing suggestions and tracking tasks](review-and-tasks.md) for the
+task list itself.
 
 [← Back to the guide](../GUIDE.md)

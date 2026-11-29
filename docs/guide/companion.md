@@ -1,105 +1,126 @@
 # The Mac menu bar app (Companion)
 
-**Axon Companion** is an optional macOS 26+ menu bar app: daemon state at a
-glance, budget gauges, start/stop, charts, a Doctor window, and a guided first
-run.
+**Axon Companion** is an optional app for macOS 26 or later that lives in your
+menu bar. It shows at a glance whether AXON is running and how much of your
+budget is used, and gives you start and stop buttons, charts, a health check
+and a guided first run.
 
-## It is genuinely optional
+## You do not need it
 
-This is a design constraint, not a disclaimer. AXON installed *without*
-Companion is 100% functional, and uninstalling Companion leaves nothing behind
-in the daemon — no config keys, no files in `~/.axon`, no state of any kind.
+AXON works completely without the Companion. Removing the Companion leaves
+nothing behind: no settings, no files, nothing AXON remembers.
 
-Companion contains no business logic. It reads through the dashboard's REST and
-SSE API on `127.0.0.1:7777`, and every change it makes goes through the `axon`
-CLI. It never edits `config.yaml`, never touches `launchctl`, and never opens
-`~/.axon/.env`.
+The Companion only displays what AXON reports, and makes changes only by
+running the same `axon` commands you could type. It never edits AXON's
+settings file itself, never manages the background service directly, and
+never opens the file your Claude sign-in is stored in.
 
 Everything it does, you can do without it:
 
-| Companion | Equivalent |
+| In the Companion | Without it |
 |---|---|
-| Menu bar state, budget gauges | `axon status` |
+| Status and budget in the menu bar | `axon status` |
 | Start / Stop / Restart | `axon start` / `axon stop` |
-| Run AXON at login toggle | `axon service install` / `uninstall` |
-| Review and Actions badges | the dashboard's Review and Actions tabs |
-| Insights charts | the dashboard, which has more of them |
-| Chart export | `GET /api/export?dataset=…&format=csv` |
+| "Run AXON at login" switch | `axon service install` / `uninstall` |
+| Review and Actions counts | the dashboard's Review and Actions tabs |
+| Charts | the dashboard, which has more of them |
+| Chart downloads | the download links on the dashboard's charts |
 | Doctor window | `axon doctor` |
-| Budget editing | `axon config set limits.daily_tokens …` |
-| Automation toggles | `axon config set automations.<name>.enabled …` |
-| Diagnostics bundle | `axon doctor` + `curl 127.0.0.1:7777/health` |
-| First-run wizard | `axon setup` |
+| Editing budgets | `axon config set limits.daily_tokens …` |
+| Switching automations on and off | `axon config set automations.<name>.enabled …` |
+| Diagnostics for a bug report | `axon doctor`, plus the dashboard's Copy diagnostics |
+| First-run guide | `axon setup` |
 
 ## Installing
 
-Download `Axon-<version>.zip` from the
-[latest release](https://github.com/jandro-es/axon/releases/latest), unzip, and
-drag **Axon.app** to `/Applications`.
+1. On the [releases page](https://github.com/jandro-es/axon/releases), find
+   the newest release named **Axon Companion** and download its
+   `Axon-<version>.zip`.
+2. Unzip it and drag **Axon.app** into **Applications**.
+3. Open it.
 
-It is Developer ID-signed and notarised by Apple, so it opens normally on first
-launch. If macOS ever does complain, the download was damaged or altered —
-re-download rather than working around Gatekeeper.
+The app is signed and checked by Apple, so it opens normally the first time.
+If macOS ever does complain, the download was damaged or altered: download it
+again, and do not work around the warning.
 
-Companion updates itself through Sparkle (feed:
-`raw.githubusercontent.com/jandro-es/axon/main/apps/companion/appcast/companion-appcast.xml`);
-the daemon updates through `axon update`. The two are deliberately independent, and Companion never
-updates the daemon behind your back.
+**Updates.** The Companion updates itself. It checks once a day, and
+**Settings → About → Check Now** checks immediately. AXON itself updates
+separately, with `axon update`. Neither updates the other, and the Companion
+never updates AXON behind your back.
 
 ## What it shows
 
-- **Menu bar icon** — running, needs attention (degraded health, budget guard
-  tripped, or an AXON update available), stopped, or not installed. It notices
-  a daemon that has died within about five seconds.
-- **Popover** — profile, version, uptime, day and week budget gauges, review
-  and open-action counts, a 24-hour token sparkline, and the lifecycle buttons.
-- **Insights** (⌘-click the tile) — tokens stacked by automation or model,
-  budget, automation runs, ingestion throughput, vault growth. Each card
-  exports through the daemon's own `/api/export`.
-- **Settings** (⌘,) — the two login toggles, refresh interval, notification
-  switches, budgets, automation toggles, and read-only profile and embeddings
-  rows.
-- **Doctor** — `axon doctor` with each check's remediation text, plus a
-  **Copy Diagnostics** button producing a redacted bundle safe to paste into an
-  issue. It contains versions, the doctor report and `/health` — never vault
-  content, and it is regex-scanned for anything token-shaped before it reaches
-  the pasteboard.
+- **Menu bar icon.** Running, needs attention, stopped, or not installed.
+  "Needs attention" means AXON reports a problem, the budget guard has paused
+  jobs, or an AXON update is available. If AXON stops unexpectedly, the icon
+  changes within about five seconds.
+- **The panel under the icon.** Your profile, AXON's version and how long it
+  has been running, today's and this week's budget, how many suggestions and
+  tasks are waiting, token use over the last 24 hours, and the start and stop
+  buttons.
+- **Insights** (⌘-click the tile). Charts of token use by automation or model,
+  budget, automation runs, what has been saved, and how your vault has grown.
+  Each can be downloaded.
+- **Settings** (⌘,). The two "at login" switches, how often it refreshes,
+  which notifications you want, budgets, automations on and off, and your
+  profile and search-model details to read.
+- **Doctor.** The same checks as `axon doctor`, each with what to do about it,
+  and a **Copy Diagnostics** button for bug reports. What it copies contains
+  version numbers and the check results, never anything from your notes, and
+  it is scanned for anything that looks like a password or sign-in code before
+  it is copied.
 
 ## Notifications
 
-Off-by-default where it matters and deliberately quiet: an automation failing
-(at most once per automation per hour), the budget guard tripping (once per
-episode), and AXON stopping unexpectedly. Stopping AXON yourself never
-notifies. Routine success never notifies at all.
+Deliberately quiet. You are told when:
 
-## Two "at login" toggles, on purpose
+- an automation fails (at most once an hour for each automation);
+- the budget guard pauses jobs (once each time it happens);
+- AXON stops unexpectedly.
 
-Settings → General has both, and they do different things:
+Stopping AXON yourself never produces a notification, and nothing is sent when
+things simply work.
 
-- **Open Axon Companion at login** — the menu bar app only. Quitting Companion
-  never stops AXON.
-- **Run AXON at login** — installs the launchd service so automations run
-  whether or not the app is open. Exactly `axon service install`.
+## Two "at login" switches
 
-If the launchd service is installed, stopping AXON from the popover stops the
-process and launchd starts it again. The Stop confirmation says so.
+Settings → General has two, and they do different things:
+
+- **Open Axon Companion at login** starts only the menu bar app. Quitting the
+  Companion never stops AXON.
+- **Run AXON at login** sets up the background service, so automations run
+  whether or not the app is open. It is exactly `axon service install`.
+
+If the background service is set up and you press Stop, AXON stops and your
+Mac starts it again straight away. The confirmation says so before you press
+it.
 
 ## Privacy
 
-Companion talks to `127.0.0.1` and to one other host: the Sparkle update feed,
-disclosed in Settings → About. It holds no secrets, reads no credentials, and
-deliberately does not decode the OAuth token reference that `axon profiles`
-returns.
+The Companion talks to AXON on your own Mac, and to one address on the
+internet: the place it checks for its own updates,
+`raw.githubusercontent.com/jandro-es/axon/main/apps/companion/appcast/companion-appcast.xml`.
+That address is also shown in Settings → About. It stores no passwords and
+reads none.
 
 ## Troubleshooting
 
-| Symptom | Cause |
-|---|---|
-| Icon shows a "?" badge | No `axon` binary found. Settings → General → Run Setup Again, or set an explicit path. |
-| Doctor says AXON provides no machine-readable report | The daemon predates `axon doctor --json`. Run `axon update`; `axon doctor` in Terminal works on every version. |
-| No uptime pill | The daemon predates `started_at` on `/health`. Same fix. |
-| Actions badge missing | `actions_enabled` is false for this profile. |
-| Charts empty but the dashboard has data | Companion's range picker filters client-side for ingestion and vault, which the daemon serves as fixed windows. Widen the range. |
+**The icon shows a "?".**
+The Companion cannot find the `axon` program. Open Settings → General and
+choose **Run Setup Again**, or tell it where `axon` is.
+
+**Doctor says AXON provides no machine-readable report.**
+Your AXON is older than this Companion expects. Run `axon update`. (`axon
+doctor` in Terminal works on every version.)
+
+**There is no "running for…" label.**
+Same cause, same fix: run `axon update`.
+
+**The Actions count is missing.**
+Tasks are switched off for this profile (`actions_enabled` is false).
+
+**Charts are empty, but the dashboard shows data.**
+Two of the Companion's charts (what has been saved, and vault growth) only
+cover a fixed period. Choose a wider range.
 
 Building the app from source is covered in
 [CONTRIBUTING](../../CONTRIBUTING.md#building-the-companion-app).

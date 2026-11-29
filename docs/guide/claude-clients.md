@@ -1,72 +1,101 @@
 # Using AXON from Claude
 
-AXON gives Claude apps tools for searching and safely updating your vault.
-This page covers the two apps it can be wired into.
+AXON gives Claude apps a set of tools for searching your vault and changing
+it safely. This page covers the two apps it can be connected to: Claude Code
+and Claude Desktop.
+
+(The standard way a Claude app is given extra tools is called *MCP*; you will
+see that name in file names and commands below. See the
+[glossary](../GLOSSARY.md).)
 
 ## Claude Code
 
-`axon init` wires the vault's `.claude/` so Claude Code (opened in the vault) gets:
+Setup (`axon init`) prepares your vault so that Claude Code, opened in the
+vault's folder, gets three things.
 
-- **MCP tools** (server `axon`, launched via `.claude/.mcp.json`):
-  `vault_search`, `vault_read`, `vault_write`, `vault_patch`, `vault_move`
-  (wikilink-safe rename), `vault_links`, `vault_related` (most-similar notes by
-  embedding, read-only/zero-token), `daily_append`, `memory_remember`,
-  `knowledge_ingest`, `knowledge_search`, `vault_ask` (grounded RAG answer
-  with citations), `tokens_status`, `metrics_query`, `automations_list`,
-  `automations_run`. There is no `vault_delete` and no `vault_merge` (merge is
-  user-approved through the review queue only).
-- **Hooks** (`settings.json`, each a thin `axon hook` call):
-  - `SessionStart` injects a budget + inbox + review-queue status block (no model
-    call).
-  - `PreToolUse` **blocks** raw deletes and link-breaking renames/edits, steering
-    you to `vault_move`/`vault_patch`.
-  - `PostToolUse` / `Stop` are advisory.
-- **A plugin** — skills (`ingest-url`, `run-daily-log`, `triage-inbox`,
-  `suggest-links`, `weekly-review`) and subagents (`librarian`, `summariser`,
-  `triager`), plus a `CLAUDE.md` encoding the vault schema and the wikilink-safety
-  rules.
+**1. Tools.** Claude can:
 
-You generally don't run `axon mcp` yourself — Claude Code launches it. To test the
-server manually it speaks JSON-RPC over stdio.
+| To… | It uses |
+|---|---|
+| search your notes | `vault_search`, `knowledge_search` |
+| read a note, or see what links to it | `vault_read`, `vault_links` |
+| find notes similar to one | `vault_related` (uses no Claude tokens) |
+| answer a question from your notes, naming its sources | `vault_ask` |
+| create a note | `vault_write` |
+| update a marked section of a note | `vault_patch` |
+| rename or move a note, updating every link to it | `vault_move` |
+| add to today's daily note | `daily_append` |
+| remember something about you | `memory_remember` |
+| save a web page | `knowledge_ingest` |
+| list your tasks, or tick one off | `actions_list`, `action_complete` |
+| see your budget and usage | `tokens_status`, `metrics_query` |
+| list or run automations | `automations_list`, `automations_run` |
+
+There is deliberately **no tool to delete a note**, and none to merge two
+notes: merges only happen when you accept one on the Review tab. The writing
+tools also refuse to touch AXON's and Obsidian's own folders, hidden files,
+and files named `CLAUDE.md`.
+
+**2. Safeguards that run automatically.** These are called *hooks*:
+
+- At the start of a session, AXON gives Claude a short status: your budget,
+  your inbox, what is waiting for review, and who you are (see
+  [Memory](memory.md)). This uses no Claude tokens.
+- Before Claude deletes a file, or renames or edits one in a way that would
+  break links, AXON **stops it** and points it to `vault_move` or
+  `vault_patch` instead.
+- After a tool runs, and when a session ends, AXON only takes notes; it does
+  not interfere.
+
+**3. Ready-made helpers.**
+
+- *Skills*, which are prepared routines you can ask for: `ingest-url`,
+  `run-daily-log`, `triage-inbox`, `suggest-links`, `weekly-review`.
+- *Subagents*, which are assistants for one kind of job: `librarian`,
+  `summariser`, `triager`.
+- A `CLAUDE.md` file in the vault that tells Claude how your vault is laid out
+  and the rules for keeping links intact.
+
+You do not normally run `axon mcp` yourself; Claude Code starts it when
+needed.
 
 ## Claude Desktop
 
-AXON ships one MCP server (`axon mcp`); any MCP client can launch it. Register it
-with Claude Desktop ([Component 13](../internal/13-component-multi-client-claude-desktop.md)):
-
-![AXON multi-client wiring](../diagrams/multi-client.svg)
+Claude Desktop can use the same tools. To connect it:
 
 ```bash
-axon mcp install --client desktop          # merge into claude_desktop_config.json
-axon mcp install --client desktop --print  # preview the JSON, write nothing
-axon mcp install --client code             # (re)generate the project .claude/ wiring
+axon mcp install --client desktop          # add AXON to Claude Desktop's settings
+axon mcp install --client desktop --print  # show what would be added; change nothing
+axon mcp install --client code             # rebuild the Claude Code setup in your vault
 ```
 
-- The merge is **non-destructive** — other MCP servers and unknown keys are
-  preserved; AXON only adds/updates its own `axon` entry. An unparseable existing
-  config is refused (use `--print` and merge by hand) rather than overwritten.
-- The entry is **profile-scoped**: it carries `--profile`, the absolute config
-  path and the profile's `CLAUDE_CONFIG_DIR`/`AXON_HOME`. Restart Claude Desktop
-  to load the tools.
-- **Be aware of the reduced guarantees.** Claude Desktop gets AXON's **tools**
-  (vault, knowledge, tokens, automations, memory) but **not** the `SessionStart`
-  profile injection, the `PreToolUse` guard over Desktop's built-in file editing,
-  the skills/subagents, or the headless `claude -p` automations — those are Claude
-  Code only. Because every AXON tool is wikilink-safe **in the server**, vault
-  safety for AXON operations still holds; the guidance is simply: **do all vault
-  edits through the AXON tools.**
+Then restart Claude Desktop.
 
-`axon doctor` reports each client: whether AXON is registered (and for which
-profile), and Desktop's tools-only note.
+![How one AXON serves several Claude apps](../diagrams/multi-client.svg)
 
-The config path is resolved per OS (macOS `~/Library/Application Support/Claude/`,
-Windows `%APPDATA%/Claude/`, Linux `~/.config/Claude/`); set `AXON_DESKTOP_CONFIG`
-to override it (e.g. for testing).
+Things to know:
 
----
+- **Your other settings are left alone.** AXON only adds or updates its own
+  entry in Claude Desktop's settings file. If that file cannot be read
+  properly, AXON refuses to touch it; use `--print` and add the entry by hand.
+- **The connection is tied to one profile.** It records which profile, which
+  settings file and which Claude account to use.
+- **Claude Desktop gets the tools but not the rest.** It does **not** get the
+  session-start status, the safeguard that blocks link-breaking edits made
+  with Desktop's own file editing, the skills and subagents, or the scheduled
+  automations. Those are Claude Code only. AXON's own tools are safe wherever
+  they are used, so the advice is simple: **in Claude Desktop, make all
+  changes to your vault through the AXON tools.**
 
-*For design rationale and component specs, see the rest of [`docs/`](.) — the PRD
-(01), architecture + ADRs (02), requirements (03), data model & config (04), and
-the built component specs (05–10, 12, 13).*
+`axon doctor` reports, for each app, whether AXON is connected and to which
+profile.
+
+Claude Desktop's settings file is found automatically
+(`~/Library/Application Support/Claude/` on a Mac, `%APPDATA%/Claude/` on
+Windows, `~/.config/Claude/` on Linux). Set `AXON_DESKTOP_CONFIG` to point
+somewhere else.
+
+The design is described in the
+[multi-client spec](../internal/13-component-multi-client-claude-desktop.md).
 
 [← Back to the guide](../GUIDE.md)

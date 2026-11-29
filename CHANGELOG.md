@@ -45,6 +45,13 @@ All notable changes to this project are documented here. The format is based on
     (`GUIDE.md#…`) no longer resolve.** Build-from-source instructions moved
     to `CONTRIBUTING.md`; the guide's copy of the command list is gone in
     favour of `docs/COMMANDS.md`.
+  - The guide pages are rewritten in plain language: short sentences, terms
+    explained where they first appear or linked to the glossary, internal
+    names (hook, table and function names) removed, and every command and
+    setting kept. Four statements were corrected in passing: the Companion
+    download link, the list of tools Claude gets (it omitted the two task
+    tools), the name of the sign-in setting (`CLAUDE_CODE_OAUTH_TOKEN`), and
+    a note that nothing in AXON used Apple's `fm` tool.
   - The build contract and plans — docs `00`–`21`, `superpowers/` and
     `archive/` — moved to `docs/internal/`. **Links to those files from
     outside the repository will need the new path.**
