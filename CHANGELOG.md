@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+
+- **Companion's first-run wizard showed an install command that could not
+  work.** The "Install AXON" step offered
+  `curl … scripts/install-macos.sh | bash`. That is the from-source installer:
+  it locates a sibling file through `BASH_SOURCE`, which is empty when a script
+  is piped into bash, so the command failed for exactly the people the wizard
+  is for — those without a checkout. It now shows the release installer,
+  `install.sh`. A test reads the named script out of the repository and fails
+  if it is ever one that cannot be piped. *Ships with the next Companion
+  release; 0.3.0 still shows the old command.*
+
 ### Changed
 
 - **Documentation reorganised for people who are not building AXON.**

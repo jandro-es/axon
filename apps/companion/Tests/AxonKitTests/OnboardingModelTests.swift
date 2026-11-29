@@ -182,11 +182,42 @@ struct OnboardingModelTests {
     // MARK: content
 
     @Test func everyActionableStepOffersACopyableCommand() {
-        #expect(OnboardingModel.Step.axonBinary.command?.contains("install-macos.sh") == true)
+        #expect(
+            OnboardingModel.Step.axonBinary.command
+                == "curl -fsSL https://raw.githubusercontent.com/jandro-es/axon/main/install.sh | bash")
         #expect(OnboardingModel.Step.claudeCLI.command?.contains("claude login") == true)
         #expect(OnboardingModel.Step.ollama.command?.contains("nomic-embed-text") == true)
         // Starting the daemon is a button, not a command to paste.
         #expect(OnboardingModel.Step.daemon.command == nil)
+    }
+
+    /// The install command is piped straight into bash, so the script it names
+    /// has to work with nothing else on disk. `scripts/install-macos.sh` — what
+    /// the wizard used to show — is the from-source installer: it finds its
+    /// sibling `_common.sh` through `BASH_SOURCE`, which is empty under
+    /// `curl … | bash`, so a new user's very first command failed.
+    ///
+    /// This reads the script out of the repository the tests run in, so
+    /// renaming it, or making it depend on a sibling file, fails here rather
+    /// than on someone's first run.
+    @Test func theInstallCommandNamesAScriptThatCanBePipedIntoBash() throws {
+        let command = try #require(OnboardingModel.Step.axonBinary.command)
+        let prefix = "curl -fsSL https://raw.githubusercontent.com/jandro-es/axon/main/"
+        #expect(command.hasPrefix(prefix))
+        #expect(command.hasSuffix(" | bash"))
+        let scriptPath = String(command.dropFirst(prefix.count).dropLast(" | bash".count))
+
+        // Tests/AxonKitTests/<this file> → apps/companion → apps → repository root.
+        let repoRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let script = try String(contentsOf: repoRoot.appendingPathComponent(scriptPath), encoding: .utf8)
+
+        #expect(script.hasPrefix("#!"), "\(scriptPath) is not a script")
+        #expect(
+            !script.contains("BASH_SOURCE"),
+            "\(scriptPath) locates files relative to itself, which cannot work when piped into bash")
     }
 
     @Test func everyStepExplainsItselfInPlainLanguage() {

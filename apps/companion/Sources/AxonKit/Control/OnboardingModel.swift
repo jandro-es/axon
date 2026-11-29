@@ -87,10 +87,15 @@ public final class OnboardingModel {
 
         /// The command the user runs. Companion shows and copies it; it never
         /// runs an installer itself (CFR-51).
+        ///
+        /// The AXON step names the release installer at the repository root. It
+        /// must be a script that works when piped into bash with nothing else on
+        /// disk: `scripts/install-macos.sh` is the from-source installer and
+        /// sources a sibling file, so it only works inside a checkout.
         public var command: String? {
             switch self {
             case .axonBinary:
-                "curl -fsSL https://raw.githubusercontent.com/jandro-es/axon/main/scripts/install-macos.sh | bash"
+                "curl -fsSL https://raw.githubusercontent.com/jandro-es/axon/main/install.sh | bash"
             case .claudeCLI:
                 "npm install -g @anthropic-ai/claude-code && claude login"
             case .ollama:
