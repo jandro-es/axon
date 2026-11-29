@@ -175,6 +175,7 @@ func Doctor(cfg *config.Config, activeProfile string, extras ...Check) DoctorRep
 			paths := p.Paths()
 			checks = append(checks, claudeAuthCheck(p, paths))
 			checks = append(checks, vaultWritableCheck(paths.VaultPath))
+			checks = append(checks, dataPermissionsCheck(paths))
 			checks = append(checks, portFreeCheck(p.Dashboard.Host, p.Dashboard.Port))
 			checks = append(checks, residencyCheck(p))
 			checks = append(checks, annIndexCheck(p, paths))

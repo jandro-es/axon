@@ -169,6 +169,10 @@ filed the same way:
 - `review-queue` — at least 10 proposals have waited more than 30 days.
 - `embedding-coverage` — under 90% of chunks have a vector.
 
+And one about the install itself: `data-permissions` — the data dir or the
+database is readable by other accounts on the machine. `axon start` repairs
+this by itself, so it only appears when that repair could not be made.
+
 Because each remediation proposes once, a problem you acknowledged and that
 later comes back is **not** filed a second time; `axon doctor` still shows it.
 
