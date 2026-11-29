@@ -6,6 +6,41 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.9.0] — 2026-11-29
+
+**Make it true.** A reliability and security release. It comes from evaluating
+AXON against five months of one install's real data and fixing the places
+where what it reported was not what had happened; the only additions are the
+doctor checks that would have caught them. The semantic index had sat
+77% empty behind 149 green runs; failed runs recorded no reason; the weekly
+digest had never run; `axon doctor` said OK throughout. Four security issues
+found in the same review are closed. No schema change (stays v7), no new FR
+or ADR number (ADR-024 and FR-122 are amended), no new built-in automation
+(still 26).
+
+**Read before upgrading:**
+
+- **Reinstall the capture bookmarklet.** The old one carries no token and
+  stops working. Get the new one from `http://127.0.0.1:7777/capture/setup`.
+  The Companion share extension is unaffected.
+- **Your index may catch up on its own.** If chunks were left unembedded, the
+  first `knowledge-reindex` after upgrading embeds them (about a minute for a
+  few thousand chunks). `axon doctor` shows coverage; `axon run
+  knowledge-reindex` does it now.
+- **`knowledge-reindex` now fails when the embeddings provider is not
+  running**, instead of reporting `ok` over an index with no vectors.
+- **MCP write tools refuse more paths:** anything with a dot-prefixed segment,
+  and any file named `CLAUDE.md` / `CLAUDE.local.md`.
+- **While over budget, a deferred automation retries each tick.** Each retry
+  is refused before reaching the model, so it costs no tokens but adds a run
+  row.
+- **`axon doctor` may show new warnings** (`automation-<name>`,
+  `automations-never-succeeded`, `review-queue`, `embedding-coverage`). They
+  report what was already true. The `self-check` automation files them as
+  review items, and it remains off by default.
+- **Binaries are built with Go 1.26.11.** 1.8.1 and earlier were built with a
+  toolchain that has since had advisories published against it.
+
 ### Security
 
 Four issues from the 2026-11-29 evaluation. None is known to have been
@@ -1468,7 +1503,8 @@ The initial feature-complete build, implemented in phases against
   `config get/set`. *(PDF ingestion, the api_key adapter and `config get/set`
   were implemented in 0.10.0.)*
 
-[Unreleased]: https://github.com/jandro-es/axon/compare/v1.8.1...HEAD
+[Unreleased]: https://github.com/jandro-es/axon/compare/v1.9.0...HEAD
+[1.9.0]: https://github.com/jandro-es/axon/releases/tag/v1.9.0
 [1.8.1]: https://github.com/jandro-es/axon/releases/tag/v1.8.1
 [1.8.0]: https://github.com/jandro-es/axon/releases/tag/v1.8.0
 [1.7.0]: https://github.com/jandro-es/axon/releases/tag/v1.7.0
