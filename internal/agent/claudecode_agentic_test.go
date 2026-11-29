@@ -71,7 +71,7 @@ func TestBuildArgsAgenticTurnClamp(t *testing.T) {
 
 func TestBuildMCPConfig(t *testing.T) {
 	c := agenticAdapter()
-	raw, err := c.buildMCPConfig([]string{"vault_search", "tokens_status"}, false)
+	raw, err := c.buildMCPConfig(Request{Tools: []string{"vault_search", "tokens_status"}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -181,7 +181,7 @@ func TestClaudeCodeRunUsesInjectedExecutor(t *testing.T) {
 func TestBuildMCPConfigDryRunFlag(t *testing.T) {
 	c := &ClaudeCode{mcpCommand: "axon", mcpArgs: []string{"mcp"}}
 
-	dry, err := c.buildMCPConfig([]string{"vault_patch"}, true)
+	dry, err := c.buildMCPConfig(Request{Tools: []string{"vault_patch"}, DryRunTools: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,7 +189,7 @@ func TestBuildMCPConfigDryRunFlag(t *testing.T) {
 		t.Fatalf("dry-run config missing flag/tool: %s", dry)
 	}
 
-	live, err := c.buildMCPConfig([]string{"vault_patch"}, false)
+	live, err := c.buildMCPConfig(Request{Tools: []string{"vault_patch"}})
 	if err != nil {
 		t.Fatal(err)
 	}

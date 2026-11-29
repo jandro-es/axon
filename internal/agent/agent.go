@@ -50,6 +50,12 @@ type Request struct {
 	// (axon mcp --tools <csv> --dry-run): write tools validate and report,
 	// never mutate (ADR-022 / FR-106). Ignored for non-agentic calls.
 	DryRunTools bool
+	// WritePath / WriteMarker confine a write-capable agentic run to one
+	// managed block of one note: the subprocess MCP server is started with
+	// --write-path/--write-marker and refuses every other mutation. Empty =
+	// no scope. Ignored for non-agentic calls.
+	WritePath   string
+	WriteMarker string
 }
 
 // Response is the result of a Claude call plus the usage to be ledgered.
