@@ -15,6 +15,15 @@ All notable changes to this project are documented here. The format is based on
     `docs/internal/README.md`.
   - New **[Mac quickstart](docs/QUICKSTART.md)** and
     **[glossary](docs/GLOSSARY.md)**.
+  - The 1,400-line guide is split into task pages under `docs/guide/` —
+    capturing, searching and asking, reviewing suggestions and tracking
+    tasks, automations, recipes, budgets, the dashboard, the Companion,
+    memory, Claude clients, a work profile, setup and settings, running in
+    the background, and a new troubleshooting page. `docs/GUIDE.md` is now
+    the index to them. **Links to sections of the old guide
+    (`GUIDE.md#…`) no longer resolve.** Build-from-source instructions moved
+    to `CONTRIBUTING.md`; the guide's copy of the command list is gone in
+    favour of `docs/COMMANDS.md`.
   - The build contract and plans — docs `00`–`21`, `superpowers/` and
     `archive/` — moved to `docs/internal/`. **Links to those files from
     outside the repository will need the new path.**

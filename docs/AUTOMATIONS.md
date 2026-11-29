@@ -282,6 +282,6 @@ ordinary `automations.<name>` entry, and inherit every guarantee on this page:
 budget enforcement, dry-run, the change-gate that skips when nothing moved, and
 wikilink-safe writing.
 
-See the worked example in `docs/GUIDE.md` (§"Write your own automation"), the
+See the worked example in [`docs/guide/recipes.md`](guide/recipes.md), the
 full vocabulary in `docs/internal/06-component-automation-engine.md` §5b, and the
 commented block in `axon.config.example.yaml`.
