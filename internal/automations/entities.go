@@ -365,7 +365,7 @@ func (m EntityPages) Run(ctx context.Context, rc RunCtx) (RunResult, error) {
 			if !rc.DryRun {
 				savePendingEntities(ctx, rc, pending)
 			}
-			return RunResult{Summary: "entity-pages deferred (budget)", Changes: changes, EstimatedTokens: est}, nil
+			return RunResult{Deferred: true, Summary: "entity-pages deferred (budget)", Changes: changes, EstimatedTokens: est}, nil
 		}
 		if rc.DryRun {
 			changes = append(changes, "would scan [["+stripExt(ns.Path)+"]]")

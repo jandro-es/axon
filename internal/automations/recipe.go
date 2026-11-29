@@ -205,7 +205,7 @@ func (r RecipeRun) Run(ctx context.Context, rc RunCtx) (RunResult, error) {
 			return RunResult{}, merr
 		}
 		if deferred {
-			return RunResult{Summary: "deferred (budget)", EstimatedTokens: e}, nil
+			return RunResult{Deferred: true, Summary: "deferred (budget)", EstimatedTokens: e}, nil
 		}
 		text, est = out, e
 	} else {

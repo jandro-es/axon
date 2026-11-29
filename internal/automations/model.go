@@ -267,7 +267,7 @@ func (DailyLog) Run(ctx context.Context, rc RunCtx) (RunResult, error) {
 		return RunResult{}, err
 	}
 	if deferred {
-		return RunResult{Summary: "daily-log deferred (budget)", EstimatedTokens: est}, nil
+		return RunResult{Deferred: true, Summary: "daily-log deferred (budget)", EstimatedTokens: est}, nil
 	}
 	if rc.DryRun {
 		return RunResult{
@@ -340,7 +340,7 @@ func (InboxTriage) Run(ctx context.Context, rc RunCtx) (RunResult, error) {
 		}
 		totalEst += est
 		if deferred {
-			return RunResult{Summary: "inbox-triage deferred (budget)", EstimatedTokens: totalEst}, nil
+			return RunResult{Deferred: true, Summary: "inbox-triage deferred (budget)", EstimatedTokens: totalEst}, nil
 		}
 		if rc.DryRun {
 			changes = append(changes, fmt.Sprintf("%s → (would classify, ~%d tokens)", p, est))
@@ -480,7 +480,7 @@ func (c Compaction) Run(ctx context.Context, rc RunCtx) (RunResult, error) {
 		}
 		totalEst += est
 		if deferred {
-			return RunResult{Summary: "compaction deferred (budget)", EstimatedTokens: totalEst}, nil
+			return RunResult{Deferred: true, Summary: "compaction deferred (budget)", EstimatedTokens: totalEst}, nil
 		}
 		savedTok := ingestion.EstimateTokens(n.Body) // future retrieval reads the summary, not the full note
 		savedEst += savedTok
@@ -590,7 +590,7 @@ func (KnowledgeDigest) Run(ctx context.Context, rc RunCtx) (RunResult, error) {
 		return RunResult{}, rerr
 	}
 	if deferred {
-		return RunResult{Summary: "knowledge-digest deferred (budget)", EstimatedTokens: est}, nil
+		return RunResult{Deferred: true, Summary: "knowledge-digest deferred (budget)", EstimatedTokens: est}, nil
 	}
 	if rc.DryRun {
 		return RunResult{Summary: "would write weekly digest (" + mode + ")", Changes: []string{digestPath + " (~" + fmt.Sprint(est) + " tokens)"}, EstimatedTokens: est}, nil
