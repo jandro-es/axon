@@ -290,23 +290,29 @@ func mark(ctx context.Context, v *vault.FS, it Item, suffix string) (Item, error
 	if content == string(data) {
 		return Item{}, fmt.Errorf("item %s: queue line changed underneath — reload", it.ID)
 	}
-	// Compaction (FR-103): resolved lines past the threshold move to the
-	// archive during the rewrite this resolution already performs.
-	// Archive-append precedes the queue rewrite — a crash between the two
-	// duplicates an archive line at worst, never loses one.
-	if kept, archived := compact(content, time.Now().UTC()); archived != "" {
-		stamp := "\n<!-- archived " + time.Now().UTC().Format(time.RFC3339) + " -->\n"
-		if err := v.Append(archivePath, stamp+archived); err != nil {
-			return Item{}, err
-		}
-		content = kept
-	}
-	if err := v.RewriteSystemFile(queuePath, content); err != nil {
+	if err := saveQueue(v, content); err != nil {
 		return Item{}, err
 	}
 	it.Checked = true
 	it.Line = newLine
 	return it, nil
+}
+
+// saveQueue persists rewritten queue content, compacting on the way.
+//
+// Compaction (FR-103): resolved lines past the threshold move to the archive
+// during the rewrite a resolution already performs. Archive-append precedes
+// the queue rewrite — a crash between the two duplicates an archive line at
+// worst, never loses one.
+func saveQueue(v *vault.FS, content string) error {
+	if kept, archived := compact(content, time.Now().UTC()); archived != "" {
+		stamp := "\n<!-- archived " + time.Now().UTC().Format(time.RFC3339) + " -->\n"
+		if err := v.Append(archivePath, stamp+archived); err != nil {
+			return err
+		}
+		content = kept
+	}
+	return v.RewriteSystemFile(queuePath, content)
 }
 
 // compact splits queue content into what stays and what archives: resolved
@@ -420,4 +426,129 @@ func Outcomes(ctx context.Context, v *vault.FS) ([]Outcome, error) {
 		}
 	}
 	return out, nil
+}
+
+// BatchFailure is one suggestion a batch accept could not apply. It stays
+// pending in the queue.
+type BatchFailure struct {
+	ID    string `json:"id"`
+	Line  string `json:"line"`
+	Error string `json:"error"`
+}
+
+// BatchResult reports what a batch accept did.
+type BatchResult struct {
+	Accepted []Item         `json:"accepted"`
+	Failed   []BatchFailure `json:"failed"`
+}
+
+// batchKinds are the proposals one action may accept in bulk: link
+// suggestions, whose accept only appends a wikilink to a note's axon:links
+// block. Everything else an accept can do — moving a note, merging two,
+// superseding a memory, tagging a task — changes more than that and keeps its
+// own click.
+var batchKinds = map[string]bool{"link": true, "pair": true}
+
+// AcceptSection accepts every pending link suggestion under one queue section
+// heading, as if each had been accepted in turn, and resolves their lines in a
+// single rewrite of the queue.
+//
+// A suggestion that cannot be applied (its note was moved or deleted since it
+// was proposed) does not stop the rest: it is reported in Failed and left
+// pending. Items of other kinds in the section are not touched. An error is
+// returned only when nothing could be attempted — no such section, or no
+// pending link suggestions in it — or when the queue could not be rewritten.
+func AcceptSection(ctx context.Context, v *vault.FS, section string) (BatchResult, error) {
+	var res BatchResult
+	if strings.TrimSpace(section) == "" {
+		return res, fmt.Errorf("a section is required")
+	}
+	items, err := Load(ctx, v)
+	if err != nil {
+		return res, err
+	}
+	var applied []Item
+	attempted := 0
+	for _, it := range items {
+		if it.Section != section || it.Checked || !batchKinds[it.Kind] {
+			continue
+		}
+		if ctx.Err() != nil {
+			break // resolve what was applied; the rest stays pending
+		}
+		attempted++
+		if aerr := appendToLinksBlock(ctx, v, it.Note, it.Target); aerr != nil {
+			res.Failed = append(res.Failed, BatchFailure{ID: it.ID, Line: it.Line, Error: aerr.Error()})
+			continue
+		}
+		applied = append(applied, it)
+	}
+	if attempted == 0 {
+		return res, fmt.Errorf("section %q has no pending link suggestions", section)
+	}
+	if len(applied) == 0 {
+		return res, nil
+	}
+	marked, unmatched, err := markSection(ctx, v, section, applied, "✓ applied")
+	if err != nil {
+		return res, err
+	}
+	res.Accepted = marked
+	for _, it := range unmatched {
+		// The link is in the note (accepting again is a no-op there); only the
+		// queue line could not be found to resolve.
+		res.Failed = append(res.Failed, BatchFailure{ID: it.ID, Line: it.Line, Error: "queue line changed underneath — reload"})
+	}
+	return res, nil
+}
+
+// markSection resolves several items of one section in a single queue rewrite.
+// Unlike mark, it matches a line only inside that section: two sections can
+// hold the same line, and resolving one must not resolve the other's copy.
+// Items whose line is no longer there are returned as unmatched.
+func markSection(ctx context.Context, v *vault.FS, section string, items []Item, suffix string) (marked, unmatched []Item, err error) {
+	if err := ctx.Err(); err != nil {
+		return nil, nil, err
+	}
+	data, err := os.ReadFile(filepath.Join(v.Root(), filepath.FromSlash(queuePath)))
+	if err != nil {
+		return nil, nil, err
+	}
+	want := map[string][]int{} // pending line → indexes into items still to resolve
+	for i, it := range items {
+		want[it.Line] = append(want[it.Line], i)
+	}
+	stamp := " — " + suffix + " " + time.Now().UTC().Format("2006-01-02")
+	done := make([]bool, len(items))
+	lines := strings.Split(string(data), "\n")
+	cur := ""
+	for n, line := range lines {
+		if m := sectionRe.FindStringSubmatch(line); m != nil {
+			cur = m[1]
+			continue
+		}
+		idxs := want[line]
+		if cur != section || len(idxs) == 0 {
+			continue
+		}
+		i := idxs[0]
+		want[line] = idxs[1:]
+		lines[n] = strings.Replace(line, "- [ ]", "- [x]", 1) + stamp
+		items[i].Checked, items[i].Line = true, lines[n]
+		done[i] = true
+	}
+	for i, it := range items {
+		if done[i] {
+			marked = append(marked, it)
+		} else {
+			unmatched = append(unmatched, it)
+		}
+	}
+	if len(marked) == 0 {
+		return nil, unmatched, nil
+	}
+	if err := saveQueue(v, strings.Join(lines, "\n")); err != nil {
+		return nil, nil, err
+	}
+	return marked, unmatched, nil
 }
