@@ -3,6 +3,7 @@ package dashboard
 import (
 	"encoding/json"
 	"fmt"
+	"html/template"
 	"net/http"
 	"strings"
 	"time"
@@ -16,17 +17,38 @@ const inboxDir = "00-Inbox"
 
 // handleCapture writes a captured URL/selection into 00-Inbox/ as a plain
 // Markdown note (ADR-024). It makes no model call — the capture automation's
-// existing egress-policied path handles any eventual fetch. Guarded identically
-// to review/ask actions (loopback + Host guard + JSON content type +
-// X-Axon-Capture header force a CORS preflight no cross-origin page can pass)
-// and gated by dashboard.capture_enabled.
+// existing egress-policied path handles any eventual fetch. Guarded like the
+// review/ask actions (loopback + Host guard + JSON content type + a custom
+// header that forces a CORS preflight no cross-origin page can pass) and gated
+// by dashboard.capture_enabled.
+//
+// The X-Axon-Capture header also says who is calling, because the two callers
+// need different proof:
+//
+//   - "1" — a native client (the Companion share extension, a script). A web
+//     page cannot send this cross-origin, so the header is the proof.
+//   - "bookmarklet" — AXON's own /capture page, relaying a payload from its
+//     URL hash. That page is same-origin, so the header proves nothing: any
+//     site can navigate a browser to /capture#u=… and have the page post for
+//     it. This path therefore requires the install's capture token, which only
+//     the user's bookmarklet carries.
 func (s *Server) handleCapture(w http.ResponseWriter, r *http.Request) {
 	if !s.cfg.CaptureEnabled || s.cfg.Vault == nil {
 		http.Error(w, "capture is disabled for this profile", http.StatusNotFound)
 		return
 	}
-	if r.Header.Get("X-Axon-Capture") != "1" ||
-		!strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+	if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	switch r.Header.Get("X-Axon-Capture") {
+	case "1":
+	case "bookmarklet":
+		if !s.captureTokenOK(r.Header.Get("X-Axon-Capture-Token")) {
+			http.Error(w, "capture token missing or not valid for this install", http.StatusForbidden)
+			return
+		}
+	default:
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
@@ -116,24 +138,30 @@ func captureLabel(url, title string) string {
 	return "note"
 }
 
-// handleCapturePage serves the same-origin capture page (ADR-024). A
-// cross-origin bookmarklet opens this URL with the payload in location.hash;
-// the page's JS reads the hash and does the guarded same-origin POST to
-// /api/capture. Because the page is same-origin with the dashboard, the guarded
-// POST succeeds; a cross-origin opener can only navigate here, not read the
-// response or forge the same-origin request.
+// handleCapturePage serves the same-origin capture page (ADR-024). The
+// bookmarklet opens this URL with the payload and the install's capture token
+// in location.hash; the page's JS relays them to /api/capture.
+//
+// The page is same-origin with the dashboard, so its POST always passes the
+// header guard — which is exactly why it must not be trusted on its own: any
+// site can navigate here with a hash of its choosing. The page holds no
+// secret; it forwards the token it was given and the server decides.
 func (s *Server) handleCapturePage(w http.ResponseWriter, _ *http.Request) {
 	if !s.cfg.CaptureEnabled || s.cfg.Vault == nil {
 		http.Error(w, "capture is disabled for this profile", http.StatusNotFound)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Referrer-Policy", "no-referrer")
 	_, _ = w.Write([]byte(capturePageHTML))
 }
 
 // capturePageHTML is a self-contained page: no external assets, no inline
 // interpolation of request data (the payload comes from location.hash at
-// runtime and is treated as data, never executed — NFR-05).
+// runtime and is treated as data, never executed — NFR-05). The hash is
+// dropped from the address bar as soon as it is read, so the token and the
+// captured text do not sit in the tab's URL or its history entry.
 const capturePageHTML = `<!doctype html><meta charset="utf-8">
 <title>AXON capture</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -141,26 +169,81 @@ const capturePageHTML = `<!doctype html><meta charset="utf-8">
 .ok{color:#137333}.err{color:#c5221f;white-space:pre-wrap;text-align:left}</style>
 <h1>AXON capture</h1>
 <p id="status">Capturing…</p>
+<p id="setup" hidden><a href="/capture/setup">Get the current bookmarklet</a></p>
 <script>
 (function () {
   var status = document.getElementById('status');
   var h = new URLSearchParams((location.hash || '').replace(/^#/, ''));
   var payload = { url: h.get('u') || '', title: h.get('t') || '', text: h.get('s') || '' };
-  if (!payload.url && !payload.title && !payload.text) {
-    status.className = 'err'; status.textContent = 'Nothing to capture.'; return;
+  var token = h.get('k') || '';
+  try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  function fail(message, offerSetup) {
+    status.className = 'err'; status.textContent = message;
+    if (offerSetup) document.getElementById('setup').hidden = false;
+  }
+  if (!payload.url && !payload.title && !payload.text) { fail('Nothing to capture.', true); return; }
+  if (!token) {
+    fail('This capture link carries no token, so AXON will not act on it. If you clicked your AXON bookmarklet, it is from an older version: replace it with the current one.', true);
+    return;
   }
   fetch('/api/capture', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Axon-Capture': '1' },
+    headers: { 'Content-Type': 'application/json', 'X-Axon-Capture': 'bookmarklet', 'X-Axon-Capture-Token': token },
     body: JSON.stringify(payload)
   }).then(function (r) {
     if (r.ok) return r.json();
+    if (r.status === 403) { var e = new Error('AXON did not accept this bookmarklet\'s token. Replace the bookmarklet with the current one.'); e.setup = true; throw e; }
     return r.text().then(function (t) { throw new Error(t || ('HTTP ' + r.status)); });
   }).then(function (j) {
     status.className = 'ok'; status.textContent = 'Captured ✓ ' + (j.path || '');
     setTimeout(function () { window.close(); }, 800);
   }).catch(function (e) {
-    status.className = 'err'; status.textContent = 'Capture failed: ' + e.message;
+    fail('Capture failed: ' + e.message, !!e.setup);
   });
 })();
 </script>`
+
+// handleCaptureSetup serves the page a user installs the bookmarklet from: it
+// is the one place the capture token is shown. Reaching it proves nothing
+// about the visitor and does not need to — another site can send a browser
+// here but cannot read the response (no CORS headers, no framing, and the Host
+// guard defeats DNS rebinding), so only the person at the keyboard sees it.
+func (s *Server) handleCaptureSetup(w http.ResponseWriter, _ *http.Request) {
+	if !s.cfg.CaptureEnabled || s.cfg.Vault == nil {
+		http.Error(w, "capture is disabled for this profile", http.StatusNotFound)
+		return
+	}
+	if s.cfg.CaptureToken == "" {
+		http.Error(w, "the capture token could not be created for this profile, so bookmarklet capture is off — check that the data directory is writable and restart the daemon", http.StatusServiceUnavailable)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	_ = captureSetupTmpl.Execute(w, struct{ Token string }{s.cfg.CaptureToken})
+}
+
+// captureSetupTmpl builds the bookmarklet in the browser from the page's own
+// origin, so it matches whatever host and port the user reached the dashboard
+// on. html/template escapes the token for its JavaScript string context.
+var captureSetupTmpl = template.Must(template.New("capture-setup").Parse(`<!doctype html><meta charset="utf-8">
+<title>AXON capture — bookmarklet</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{font:15px/1.5 system-ui;margin:3rem auto;max-width:38rem;padding:0 1rem;color:#222;background:#fafafa}
+a.bm{display:inline-block;padding:.5rem .9rem;border:1px solid #888;border-radius:6px;text-decoration:none;color:#222;background:#fff}
+textarea{width:100%;height:7rem;font:12px ui-monospace,monospace}small{color:#555}</style>
+<h1>AXON capture bookmarklet</h1>
+<p>Drag this to your bookmarks bar. Clicking it on any page sends the page's address, title and your selected text to your AXON inbox.</p>
+<p><a class="bm" id="bm" href="#">Capture to AXON</a></p>
+<p>Or create a bookmark by hand and paste this as its address:</p>
+<textarea id="code" readonly></textarea>
+<p><small>The bookmarklet contains a token unique to this install; AXON ignores capture links without it, so a web page cannot write to your inbox by itself. A page you click the bookmarklet on can see the token, so only use it on pages you mean to capture. To replace the token, delete the <code>capture-token</code> file in the profile's data directory, restart AXON, and install the bookmarklet again from this page.</small></p>
+<script>
+(function () {
+  var token = {{.Token}};
+  var code = "javascript:(function(){window.open('" + location.origin + "/capture#k=" + token +
+    "&u='+encodeURIComponent(location.href)+'&t='+encodeURIComponent(document.title)+'&s='+encodeURIComponent((''+getSelection()).slice(0,2000)));})()";
+  document.getElementById('bm').href = code;
+  document.getElementById('code').value = code;
+})();
+</script>`))
