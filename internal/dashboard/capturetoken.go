@@ -45,7 +45,8 @@ func LoadOrCreateCaptureToken(dataDir string) (string, error) {
 		return "", fmt.Errorf("write capture token: %w", err)
 	}
 	defer func() { _ = os.Remove(tmp.Name()) }()
-	if err := tmp.Chmod(0o600); err == nil {
+	err = tmp.Chmod(0o600)
+	if err == nil {
 		_, err = tmp.WriteString(tok + "\n")
 	}
 	if cerr := tmp.Close(); err == nil {
