@@ -62,7 +62,7 @@ func newReindexCmd(gf *globalFlags) *cobra.Command {
 				if embeddings {
 					embedder := embeddingsProvider(profile)
 					return tui.Spin(out, "re-embedding chunks…", func() (string, error) {
-						re, err := core.ReembedPending(cmd.Context(), sqlDB, embedder, true)
+						re, err := core.ReembedPending(cmd.Context(), sqlDB, embedder, profile.Embeddings.BatchSize, true)
 						if err != nil {
 							return "", fmt.Errorf("re-embed: %w (is Ollama running?)", err)
 						}
@@ -91,7 +91,7 @@ func newReindexCmd(gf *globalFlags) *cobra.Command {
 
 			if embeddings {
 				embedder := embeddingsProvider(profile)
-				re, err := core.ReembedPending(cmd.Context(), sqlDB, embedder, true)
+				re, err := core.ReembedPending(cmd.Context(), sqlDB, embedder, profile.Embeddings.BatchSize, true)
 				if err != nil {
 					return fmt.Errorf("re-embed: %w (is Ollama running?)", err)
 				}

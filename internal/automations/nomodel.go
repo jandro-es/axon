@@ -76,7 +76,7 @@ func (KnowledgeReindex) Run(ctx context.Context, rc RunCtx) (RunResult, error) {
 	}
 	changes := []string{fmt.Sprintf("reindex: %d notes, %d links, %d unresolved", res.Notes, res.Links, res.BrokenWikilink)}
 	if rc.Embedder != nil {
-		if re, eerr := core.ReembedPending(ctx, rc.DB, rc.Embedder, false); eerr == nil && re.Embedded > 0 {
+		if re, eerr := core.ReembedPending(ctx, rc.DB, rc.Embedder, rc.Config.Embeddings.BatchSize, false); eerr == nil && re.Embedded > 0 {
 			changes = append(changes, fmt.Sprintf("re-embedded %d pending chunks", re.Embedded))
 		}
 	}
