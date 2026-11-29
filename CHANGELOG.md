@@ -53,6 +53,28 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- **Doctor checks outcomes, not only prerequisites.** `axon doctor` could
+  report a healthy system while an automation failed most weeks, had never
+  once found work, or was filling a review queue nobody read. Three checks
+  read what actually happened:
+  - **`automation-<name>`** — warns when at least 3 of an automation's last 10
+    completed runs, and at least 30% of them, failed within the last 60 days.
+    The detail quotes the latest recorded error; the fix is `axon run <name>`.
+  - **`automations-never-succeeded`** — lists enabled automations with no
+    successful run after 30 days and 4 attempts, each with its latest skip
+    reason. One check for all of them, because "enabled but never has work"
+    is usually an unused default and one nudge is enough.
+  - **`review-queue`** — warns once at least 10 proposals have waited more
+    than 30 days, reading each item's age from its section heading.
+
+  Only automations that are enabled and permitted by policy are considered,
+  and all three are read-only. Each carries a fix, so the `self-check`
+  automation files them as review items with no change to `self-check`
+  itself — but **`self-check` is off by default**, so on an install that has
+  not enabled it these appear in `axon doctor` only. Extends FR-206/207; no
+  new FR number has been assigned. No schema change, no new automation
+  (still 26).
+
 - **`embedding-coverage` doctor check.** `axon doctor` compared nothing to
   the index itself: it confirmed Ollama was installed and stayed green over a
   mostly unembedded vault. The new check counts chunks against stored vectors

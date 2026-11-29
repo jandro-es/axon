@@ -179,6 +179,8 @@ func Doctor(cfg *config.Config, activeProfile string, extras ...Check) DoctorRep
 			checks = append(checks, residencyCheck(p))
 			checks = append(checks, annIndexCheck(p, paths))
 			checks = append(checks, embeddingCoverageCheck(paths))
+			checks = append(checks, automationOutcomeChecks(p, paths, time.Now())...)
+			checks = append(checks, reviewQueueCheck(p, paths, time.Now()))
 			checks = append(checks, relatedCheck(p, paths))
 			checks = append(checks, memoryFactsCheck(paths))
 			checks = append(checks, actionsCheck(paths))
