@@ -51,6 +51,10 @@ jobs:
       - name: Build dashboard SPA
         run: cd web && npm ci && npm run build
 
+      # The SPA's pure logic (node's built-in runner; no test dependency).
+      - name: Test dashboard SPA
+        run: cd web && npm test
+
       - name: npm audit (high+)
         run: cd web && npm audit --audit-level=high
 

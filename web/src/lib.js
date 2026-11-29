@@ -247,6 +247,15 @@ export const postReviewAction = (id, action) =>
     body: JSON.stringify({ id, action }),
   }).then(json)
 
+// Accept every pending link suggestion under one queue section heading.
+// Resolves to { accepted, failed: [{ id, line, error }] }.
+export const postReviewSection = (section) =>
+  fetch('/api/review/action', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Axon-Review': '1' },
+    body: JSON.stringify({ action: 'accept-section', section }),
+  }).then(json)
+
 /* ── misc ─────────────────────────────────────────────────────────────── */
 // Case-insensitive subsequence match: "tk" finds "tokens". Used by the
 // command palette and the in-panel filters.

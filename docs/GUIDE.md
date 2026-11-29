@@ -910,7 +910,13 @@ Views (all live over SSE, updating within seconds):
 - **Runs** — automation timeline with status/skip-reasons.
 - **Review** — every pending proposal (link suggestions, structured triage
   moves, resurfaced connections, contradiction flags, and near-duplicate merge
-  proposals) with one-click **accept / dismiss**. Accepts are wikilink-safe by
+  proposals) with one-click **accept / dismiss**, grouped under the heading
+  each automation run filed them under. A group with two or more link
+  suggestions also has **Accept all**: one confirmed click applies every link
+  suggestion in that group. It takes link suggestions only — moves, merges and
+  the rest keep their own click — and a suggestion whose note has since been
+  moved or deleted is reported and left in the queue rather than stopping the
+  others. Accepts are wikilink-safe by
   construction: links land in the note's `axon:links` managed block, triage
   moves go through the link-rewriting `vault_move`, and an accepted merge runs
   `vault.Merge` (survivor keeps its prose + gains the loser's content, links
