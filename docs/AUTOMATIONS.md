@@ -282,5 +282,5 @@ budget enforcement, dry-run, the change-gate that skips when nothing moved, and
 wikilink-safe writing.
 
 See the worked example in `docs/GUIDE.md` (§"Write your own automation"), the
-full vocabulary in `docs/06-component-automation-engine.md` §5b, and the
+full vocabulary in `docs/internal/06-component-automation-engine.md` §5b, and the
 commented block in `axon.config.example.yaml`.

@@ -476,7 +476,7 @@ keeps working untouched.
   alter an automation.
 
   Worked example in `docs/GUIDE.md` §8, full vocabulary in
-  `docs/06-component-automation-engine.md` §5b, a commented block in
+  `docs/internal/06-component-automation-engine.md` §5b, a commented block in
   `axon.config.example.yaml`, and an advisory `recipes` check in `doctor`.
 
 ### Fixed
@@ -1483,7 +1483,7 @@ Component 12).
 ## [0.7.0] — 2026-06-28
 
 The initial feature-complete build, implemented in phases against
-[`docs/11-build-roadmap.md`](docs/11-build-roadmap.md).
+[`docs/internal/11-build-roadmap.md`](docs/internal/11-build-roadmap.md).
 
 ### Added
 

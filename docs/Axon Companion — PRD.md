@@ -171,7 +171,7 @@ On a clean macOS 26 machine with nothing installed: download Companion.app → o
 ## 0.2.0 addendum — Siri & Shortcuts verbs (CFR-92…95, 2026-08-20)
 
 Graduates the Companion half of docs/21 M4 (spec:
-`docs/superpowers/specs/2026-08-20-macos27-m4-app-intents-design.md`). Apple's
+`docs/internal/superpowers/specs/2026-08-20-macos27-m4-app-intents-design.md`). Apple's
 MCP-in-App-Intents is not public API, so these are plain App Intents — the
 layer the MCP bridge will attach to when it ships.
 
@@ -192,7 +192,7 @@ none and Siri would silently see no intents).
 ## 0.3.0 addendum — the share extension (CFR-96…99, 2026-08-21)
 
 Graduates `docs/20` E2 (spec:
-`docs/superpowers/specs/2026-08-21-share-extension-design.md`). Zero daemon
+`docs/internal/superpowers/specs/2026-08-21-share-extension-design.md`). Zero daemon
 change: the extension is a fourth caller of `POST /api/capture` (ADR-024),
 after the inbox folder, the bookmarklet page and `CaptureThoughtIntent`.
 

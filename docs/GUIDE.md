@@ -727,7 +727,7 @@ Recipes live in `config.yaml` rather than in your vault on purpose: nothing
 Claude can write reaches your config, so no automation can invent itself. If a
 recipe's name clashes with a built-in, AXON says so and refuses to start rather
 than quietly shadowing it. Full vocabulary and limits:
-`docs/06-component-automation-engine.md` §5b.
+`docs/internal/06-component-automation-engine.md` §5b.
 
 **Recipes compose over other automations.** This is the part that makes them
 more capable than the five readers suggest: an automation's output is just a
@@ -1199,7 +1199,7 @@ These are enforced in code and verified by tests — not left to good intentions
 ## 18. Personal memory & identity
 
 AXON keeps a first-class **identity layer** in the vault so the assistant knows
-who you are in every Claude Code session ([Component 12](12-component-personal-memory-and-onboarding.md)).
+who you are in every Claude Code session ([Component 12](internal/12-component-personal-memory-and-onboarding.md)).
 
 ![AXON personal memory & identity layer](diagrams/personal-memory.svg)
 
@@ -1256,7 +1256,7 @@ never written to logs, events, the token ledger or `axon export` bundles.
 ## 19. Use AXON from Claude Desktop
 
 AXON ships one MCP server (`axon mcp`); any MCP client can launch it. Register it
-with Claude Desktop ([Component 13](13-component-multi-client-claude-desktop.md)):
+with Claude Desktop ([Component 13](internal/13-component-multi-client-claude-desktop.md)):
 
 ![AXON multi-client wiring](diagrams/multi-client.svg)
 
