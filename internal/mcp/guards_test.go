@@ -72,7 +72,7 @@ func TestToolsRefuseAgentPathsBeyondSystemDirs(t *testing.T) {
 		".obsidian/app.json": "{}",
 	})
 	writes := []string{
-		".obſidian/plugins/x/main.js", // long s: APFS resolves this to .obsidian
+		".ob\u017fidian/plugins/x/main.js", // long s: APFS resolves this to .obsidian
 		"CLAUDE.md",
 		"claude.md",
 		"01-Projects/CLAUDE.local.md",

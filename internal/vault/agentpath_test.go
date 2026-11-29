@@ -7,22 +7,22 @@ import (
 )
 
 // IsSystemPath lower-cased each segment and looked it up, which is not how a
-// case-insensitive filesystem compares names: APFS resolves ".obſidian" (long
-// s, U+017F) to ".obsidian", and strings.ToLower leaves ſ alone.
+// case-insensitive filesystem compares names: APFS resolves ".ob\u017fidian" (long
+// s, U+017F) to ".obsidian", and strings.ToLower leaves \u017f alone.
 func TestIsSystemPathFoldsLikeTheFilesystem(t *testing.T) {
 	tests := []struct {
 		name string
 		path string
 		want bool
 	}{
-		{"long s folds to s", ".obſidian/plugins/x/main.js", true},
-		{"long s in .trash", ".traſh/old.md", true},
+		{"long s folds to s", ".ob\u017fidian/plugins/x/main.js", true},
+		{"long s in .trash", ".tra\u017fh/old.md", true},
 		{"mixed case", ".ObSiDiAn/app.json", true},
 		// Not aliases on APFS, but they are on HFS+ (ignorable code points) and
 		// on NTFS/SMB shares (trailing dots and spaces) where vaults also live.
-		{"zero-width joiner", ".cla‍ude/CLAUDE.md", true},
-		{"zero-width space", ".g​it/config", true},
-		{"fullwidth letters", ".ｃｌａｕｄｅ/x.md", true},
+		{"zero-width joiner", ".cla\u200dude/CLAUDE.md", true},
+		{"zero-width space", ".g\u200bit/config", true},
+		{"fullwidth letters", ".\uff43\uff4c\uff41\uff55\uff44\uff45/x.md", true},
 		{"trailing dot", ".claude./settings.json", true},
 		{"trailing space", ".axon /review-queue.md", true},
 		{"a look-alike that is a different name", ".obsidian-notes/x.md", false},
@@ -47,7 +47,7 @@ func TestAgentPathReason(t *testing.T) {
 		"claude.md", // the same file on a case-insensitive volume
 		"CLAUDE.local.md",
 		"01-Projects/alpha/CLAUDE.md",
-		"​CLAUDE.md",
+		"\u200bCLAUDE.md",
 		".mcp.json",
 		".env",
 		"01-Projects/.hidden/note.md",
