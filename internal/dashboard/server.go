@@ -306,8 +306,9 @@ func (s *Server) handleReviewAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		ID     string `json:"id"`
-		Action string `json:"action"`
+		ID      string `json:"id"`
+		Action  string `json:"action"`
+		Section string `json:"section"` // accept-section only
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
@@ -320,8 +321,11 @@ func (s *Server) handleReviewAction(w http.ResponseWriter, r *http.Request) {
 		item, err = review.Accept(r.Context(), s.cfg.Vault, in.ID)
 	case "dismiss":
 		item, err = review.Dismiss(r.Context(), s.cfg.Vault, in.ID)
+	case "accept-section":
+		s.handleReviewAcceptSection(w, r, in.Section)
+		return
 	default:
-		http.Error(w, "action must be accept or dismiss", http.StatusBadRequest)
+		http.Error(w, "action must be accept, dismiss or accept-section", http.StatusBadRequest)
 		return
 	}
 	if err != nil {
@@ -336,6 +340,34 @@ func (s *Server) handleReviewAction(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	writeJSON(w, map[string]any{"item": item})
+}
+
+// handleReviewAcceptSection accepts every pending link suggestion under one
+// queue section (review.AcceptSection) — the batch form of "accept", reached
+// through the same guarded endpoint. A partly successful batch is a 200: the
+// response says how many were applied and lists the ones that were not, which
+// stay pending. It publishes ONE review.accept event for the whole batch; the
+// bus drops events on a slow subscriber and notifications are rate-limited, so
+// a burst of one per item would lose most of them.
+func (s *Server) handleReviewAcceptSection(w http.ResponseWriter, r *http.Request, section string) {
+	res, err := review.AcceptSection(r.Context(), s.cfg.Vault, section)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if s.cfg.Bus != nil && len(res.Accepted) > 0 {
+		s.cfg.Bus.Publish(events.Event{
+			Level: events.LevelInfo, Kind: "review.accept",
+			Message: fmt.Sprintf("accept: %d link suggestion(s) in %s", len(res.Accepted), section),
+			Data: map[string]any{"profile": s.cfg.Profile, "section": section,
+				"accepted": len(res.Accepted), "failed": len(res.Failed)},
+		})
+	}
+	failed := res.Failed
+	if failed == nil {
+		failed = []review.BatchFailure{}
+	}
+	writeJSON(w, map[string]any{"accepted": len(res.Accepted), "failed": failed})
 }
 
 // handleAsk answers a question over the vault, spending synthesis-tier tokens
