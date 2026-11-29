@@ -99,7 +99,11 @@ public final class OnboardingModel {
             case .claudeCLI:
                 "npm install -g @anthropic-ai/claude-code && claude login"
             case .ollama:
-                "brew install ollama && ollama serve & ollama pull nomic-embed-text"
+                // A brew service, as INSTALL.md does it: it survives closing the
+                // Terminal window and starts again after a reboot. `ollama serve &`
+                // did neither, and `a && b & c` put the install in the background
+                // too, so the pull could start before Ollama was even installed.
+                "brew install ollama && brew services start ollama && ollama pull nomic-embed-text"
             case .daemon, .welcome, .done:
                 nil
             }

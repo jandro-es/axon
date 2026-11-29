@@ -186,7 +186,12 @@ struct OnboardingModelTests {
             OnboardingModel.Step.axonBinary.command
                 == "curl -fsSL https://raw.githubusercontent.com/jandro-es/axon/main/install.sh | bash")
         #expect(OnboardingModel.Step.claudeCLI.command?.contains("claude login") == true)
-        #expect(OnboardingModel.Step.ollama.command?.contains("nomic-embed-text") == true)
+        // Ollama runs as a brew service, not as `ollama serve &`: a backgrounded
+        // server dies with the Terminal window, is not there after a reboot, and
+        // `a && b & c` backgrounds the install along with it.
+        #expect(
+            OnboardingModel.Step.ollama.command
+                == "brew install ollama && brew services start ollama && ollama pull nomic-embed-text")
         // Starting the daemon is a button, not a command to paste.
         #expect(OnboardingModel.Step.daemon.command == nil)
     }
