@@ -52,6 +52,16 @@ exploited. Each was reproduced by a test before it was fixed.
   change:** MCP write tools refuse any path with a dot-prefixed segment and
   any file named `CLAUDE.md` / `CLAUDE.local.md`.
 
+- **Dependency and toolchain updates for published advisories.** CI's two
+  vulnerability gates had both gone red since the last release, from
+  advisories published in the meantime rather than from any change here.
+  `govulncheck` reported 16 reachable findings: the Go toolchain pin moves
+  1.26.6 → 1.26.11 (`net/http`, `crypto/tls`, `crypto/x509`, `html/template`)
+  and `golang.org/x/net` 0.55.0 → 0.63.0 (HTML parsing, used when extracting
+  fetched pages). `npm audit` reported 3 high findings in build-time web
+  packages (vite, browserslist, source-map-js); none ships in the binary. The
+  binaries of 1.8.1 and earlier were built with the affected toolchain.
+
 ### Fixed
 
 - **The weekly knowledge digest never ran.** It is scheduled for Monday 08:00
