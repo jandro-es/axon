@@ -114,7 +114,10 @@ turns), degrading to a one-shot call.
 ### `compaction` — on, synthesis tier, weekly Sun 03:00
 Distils oversized notes into `axon:summary` blocks. Archive-first: the
 original content is preserved before any write, and the human region is never
-touched. Agentic by default (4 turns).
+touched. Agentic by default (4 turns). The agentic run can read notes but can
+write exactly one thing — the `axon:summary` block of the note it is
+compacting; the tool server it uses refuses every other write, whatever the
+note's text says.
 
 ### `resurfacer` — on, zero-model, weekly Mon 07:00
 Spaced-repetition resurfacing of dormant notes related to what you're working

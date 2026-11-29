@@ -150,6 +150,18 @@ func newStartCmd(gf *globalFlags) *cobra.Command {
 			// Serve the dashboard.
 			var dash *dashboard.Server
 			if !noDashboard {
+				// The bookmarklet capture path needs a per-install token. If
+				// it cannot be created, that path stays closed (the server
+				// treats an empty token as "refuse"); native capture and the
+				// rest of the dashboard are unaffected.
+				captureToken := ""
+				if deps.profile.Dashboard.CaptureAllowed() {
+					tok, terr := dashboard.LoadOrCreateCaptureToken(deps.paths.DataDir)
+					if terr != nil {
+						logger.Warn("capture token unavailable; bookmarklet capture is off", "error", terr)
+					}
+					captureToken = tok
+				}
 				dash = dashboard.New(dashboard.Config{
 					Profile:        deps.name,
 					Host:           deps.profile.Dashboard.Host,
@@ -163,6 +175,7 @@ func newStartCmd(gf *globalFlags) *cobra.Command {
 					Retrieval:      deps.profile.Retrieval,
 					AskEnabled:     deps.profile.Dashboard.AskAllowed(),
 					CaptureEnabled: deps.profile.Dashboard.CaptureAllowed(),
+					CaptureToken:   captureToken,
 					RelatedEnabled: deps.profile.Dashboard.RelatedAllowed(),
 					ActionsEnabled: deps.profile.Dashboard.ActionsAllowed(),
 					SearchEnabled:  deps.profile.Dashboard.SearchAllowed(),

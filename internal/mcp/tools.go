@@ -12,6 +12,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -45,6 +46,59 @@ type Deps struct {
 	// each validates and computes its change, returns Applied=false with a
 	// Would string, and performs no vault mutation. Read tools are unaffected.
 	DryRun bool
+	// WriteScope, when set, confines this server's writes to one block of one
+	// note. See WriteScope.
+	WriteScope WriteScope
+}
+
+// WriteScope confines an MCP server's writes to one managed block of one
+// note. An agentic automation reads untrusted text — a long note may be an
+// ingested web page — while it holds write tools, and "treat the note as data"
+// in a prompt is a request, not a control. The automation knows exactly what
+// it means to write (compaction: axon:summary in the note being compacted),
+// so the server it spawns is told, and refuses everything else: other notes,
+// other blocks, and every other mutating tool. Read tools are unaffected.
+//
+// The zero value means no scope, which is what interactive Claude Code and
+// Claude Desktop sessions get.
+type WriteScope struct {
+	Path   string // vault-relative note the run may patch
+	Marker string // the axon:<marker> block within it ("" = any block of that note)
+}
+
+// active reports whether a scope is set.
+func (s WriteScope) active() bool { return s.Path != "" }
+
+// String describes what the scope permits, for refusal messages.
+func (s WriteScope) String() string {
+	if s.Marker == "" {
+		return "patch " + s.Path
+	}
+	return "patch axon:" + s.Marker + " in " + s.Path
+}
+
+// cleanRel puts a vault-relative path in canonical slash form for comparison.
+func cleanRel(p string) string {
+	return filepath.ToSlash(filepath.Clean(filepath.FromSlash(p)))
+}
+
+// checkScope refuses a mutating tool call that falls outside the server's
+// WriteScope. Only vault_patch can be in scope, and only for the scoped note
+// (compared exactly, after path cleaning) and marker. It is called before any
+// other validation and before the dry-run report, so an out-of-scope call is
+// never described as something that "would" happen.
+func (t *Tools) checkScope(tool, path, marker string) error {
+	s := t.deps.WriteScope
+	if !s.active() {
+		return nil
+	}
+	if tool != "vault_patch" {
+		return fmt.Errorf("%s is not available in this run: it may only %s", tool, s)
+	}
+	if cleanRel(path) != cleanRel(s.Path) || (s.Marker != "" && marker != s.Marker) {
+		return fmt.Errorf("vault_patch of axon:%s in %q refused: this run may only %s", marker, path, s)
+	}
+	return nil
 }
 
 // Tools holds the dependencies and implements each tool as a method.
@@ -132,7 +186,10 @@ type WriteOut struct {
 // force-overwrite is the de-facto destructive op, and a prompt-injected agent
 // must not be able to erase human prose with a tool argument (NFR-05).
 func (t *Tools) Write(ctx context.Context, in WriteIn) (WriteOut, error) {
-	if err := guardAgentPath(in.Path); err != nil {
+	if err := t.checkScope("vault_write", in.Path, ""); err != nil {
+		return WriteOut{}, err
+	}
+	if err := t.guardAgentPath(in.Path); err != nil {
 		return WriteOut{}, err
 	}
 	if t.deps.Vault.Exists(in.Path) {
@@ -168,13 +225,22 @@ func (t *Tools) isAxonManaged(ctx context.Context, path string) bool {
 	return false
 }
 
-// guardAgentPath refuses agent-supplied paths that target vault system
-// directories (.claude, .obsidian, .axon, .git, .trash): writes there change
-// AXON's or the agent's own configuration, not knowledge (NFR-05).
-func guardAgentPath(paths ...string) error {
+// guardAgentPath refuses agent-supplied paths an agent has no business
+// writing: vault system directories (.claude, .obsidian, .axon, .git,
+// .trash), hidden files such as .mcp.json, and instruction files such as
+// CLAUDE.md — writes there change configuration or the next session's rules,
+// not notes. The vault decides (vault.FS.AgentPathReason): it compares names
+// the way the filesystem does and checks where the path resolves, so a
+// spelling the filesystem folds onto .obsidian, or a symlink into it, is
+// refused too. Every tool that takes a path and mutates the vault calls this.
+func (t *Tools) guardAgentPath(paths ...string) error {
 	for _, p := range paths {
-		if vault.IsSystemPath(p) {
-			return fmt.Errorf("path %q targets a vault system directory; AXON tools only operate on notes", p)
+		reason := vault.AgentPathReason(p)
+		if reason == "" && t.deps.Vault != nil {
+			reason = t.deps.Vault.AgentPathReason(p)
+		}
+		if reason != "" {
+			return fmt.Errorf("path %q %s; AXON tools only operate on notes", p, reason)
 		}
 	}
 	return nil
@@ -197,7 +263,10 @@ type PatchOut struct {
 // Patch edits only the content of an axon:<marker> managed block, never human
 // prose outside it.
 func (t *Tools) Patch(ctx context.Context, in PatchIn) (PatchOut, error) {
-	if err := guardAgentPath(in.Path); err != nil {
+	if err := t.checkScope("vault_patch", in.Path, in.Marker); err != nil {
+		return PatchOut{}, err
+	}
+	if err := t.guardAgentPath(in.Path); err != nil {
 		return PatchOut{}, err
 	}
 	if t.deps.DryRun {
@@ -225,7 +294,10 @@ type MoveOut struct {
 // Move renames/moves a note and rewrites every inbound wikilink so none break.
 // This is the only sanctioned rename path.
 func (t *Tools) Move(ctx context.Context, in MoveIn) (MoveOut, error) {
-	if err := guardAgentPath(in.From, in.To); err != nil {
+	if err := t.checkScope("vault_move", in.From, ""); err != nil {
+		return MoveOut{}, err
+	}
+	if err := t.guardAgentPath(in.From, in.To); err != nil {
 		return MoveOut{}, err
 	}
 	// Capture inbound links before the move so we can report what was rewritten.
@@ -286,11 +358,24 @@ type DailyAppendOut struct {
 
 // DailyAppend appends content to a daily note, creating it if absent.
 func (t *Tools) DailyAppend(ctx context.Context, in DailyAppendIn, today string) (DailyAppendOut, error) {
+	if err := t.checkScope("daily_append", "", ""); err != nil {
+		return DailyAppendOut{}, err
+	}
 	date := in.Date
 	if date == "" {
 		date = today
 	}
+	// The date becomes part of a path, so it must be a date and nothing else:
+	// "../.claude/CLAUDE" here used to append to .claude/CLAUDE.md. Parsing
+	// (not a pattern) also rejects 2026-02-30, which would otherwise create a
+	// daily note no calendar links to.
+	if d, err := time.Parse("2006-01-02", date); err != nil || d.Format("2006-01-02") != date {
+		return DailyAppendOut{}, fmt.Errorf("date %q is not a calendar date in YYYY-MM-DD form", date)
+	}
 	path := "Daily/" + date + ".md"
+	if err := t.guardAgentPath(path); err != nil {
+		return DailyAppendOut{}, err
+	}
 	if t.deps.DryRun {
 		return DailyAppendOut{OK: true, Path: path, Applied: false,
 			Would: fmt.Sprintf("append %d byte(s) to %s", len(in.Content), path)}, nil
@@ -327,6 +412,9 @@ type RememberOut struct {
 // This is how durable memory grows during interactive work (FR-73). today is the
 // UTC date the server stamps the entry with.
 func (t *Tools) Remember(ctx context.Context, in RememberIn, today string) (RememberOut, error) {
+	if err := t.checkScope("memory_remember", "", ""); err != nil {
+		return RememberOut{}, err
+	}
 	if t.deps.DryRun {
 		return RememberOut{OK: true, Path: identity.MemoryPath, Applied: false,
 			Would: fmt.Sprintf("remember %s: %s", in.Kind, in.Text)}, nil
@@ -356,6 +444,9 @@ type IngestOut struct {
 
 // Ingest runs the knowledge ingestion pipeline.
 func (t *Tools) Ingest(ctx context.Context, in IngestIn) (IngestOut, error) {
+	if err := t.checkScope("knowledge_ingest", "", ""); err != nil {
+		return IngestOut{}, err
+	}
 	res, err := t.deps.Pipeline.Ingest(ctx, in.Target, ingestion.IngestOptions{DryRun: in.DryRun})
 	if err != nil {
 		return IngestOut{}, err
@@ -477,6 +568,9 @@ type RunIn struct {
 
 // RunAutomation runs an automation through the same engine path as the scheduler.
 func (t *Tools) RunAutomation(ctx context.Context, in RunIn) (automations.Outcome, error) {
+	if err := t.checkScope("automation_run", "", ""); err != nil {
+		return automations.Outcome{}, err
+	}
 	if !automations.AllowedByPolicy(t.deps.Config, in.Name) {
 		return automations.Outcome{}, fmt.Errorf("automation %q not permitted by policy", in.Name)
 	}
@@ -624,8 +718,14 @@ type ActionCompleteOut struct {
 // hash-addressed, [ ]→[x] + ✅ date). Interactive-only — excluded from the
 // agentic allowlists. DryRun-aware. Zero tokens.
 func (t *Tools) ActionComplete(ctx context.Context, in ActionCompleteIn) (ActionCompleteOut, error) {
+	if err := t.checkScope("action_complete", in.Path, ""); err != nil {
+		return ActionCompleteOut{}, err
+	}
 	if in.Path == "" || in.Hash == "" {
 		return ActionCompleteOut{}, fmt.Errorf("path and hash are required")
+	}
+	if err := t.guardAgentPath(in.Path); err != nil {
+		return ActionCompleteOut{}, err
 	}
 	date := time.Now().Format("2006-01-02")
 	if t.deps.DryRun {

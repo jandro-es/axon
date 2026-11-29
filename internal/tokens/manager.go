@@ -72,6 +72,10 @@ type AgentCall struct {
 	// (ADR-022 / FR-106). Set by an automation only when its own dry-run is
 	// active AND its tool allowlist includes a write tool.
 	DryRunTools bool
+	// WritePath / WriteMarker confine a write-capable agentic run to one
+	// managed block of one note (enforced by the MCP server the run spawns).
+	WritePath   string
+	WriteMarker string
 }
 
 // Authorization is the pre-flight result.
@@ -552,6 +556,8 @@ func (m *manager) buildRequest(call AgentCall, auth Authorization) agent.Request
 		req.MaxTurns = call.MaxTurns
 		req.RunBudgetTokens = call.BudgetTokens
 		req.DryRunTools = call.DryRunTools
+		req.WritePath = call.WritePath
+		req.WriteMarker = call.WriteMarker
 	}
 	return req
 }

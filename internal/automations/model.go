@@ -102,6 +102,12 @@ func runAgentic(ctx context.Context, rc RunCtx, call tokens.AgentCall, toolsAllo
 	if verr := validateAgenticTools(toolsAllow); verr != nil {
 		return "", 0, false, verr
 	}
+	// A run that can write must say what it will write. The scope is enforced
+	// by the MCP server the run spawns; without one, a write tool reaches the
+	// whole vault while the model reads text nobody vetted.
+	if agenticContainsWriteTool(toolsAllow) && call.WritePath == "" {
+		return "", 0, false, fmt.Errorf("agentic run %q requests a write tool without a write scope (set AgentCall.WritePath/WriteMarker)", call.Operation)
+	}
 	call.Tools = toolsAllow
 	call.MaxTurns = maxTurns
 	// A write-capable agentic dry-run runs the agent with report-only write
@@ -458,6 +464,9 @@ func (c Compaction) Run(ctx context.Context, rc RunCtx) (RunResult, error) {
 			agCall.Messages = []tokens.Message{{Role: "user", Content: prompt +
 				"\n\nBefore distilling, you may use vault_links to see this note's backlinks (path: " + on.Path +
 				") and vault_read to check what inbound links rely on — preserve those facts. Then write the 5-8 bullet summary into this note's `axon:summary` managed block using vault_patch (path: " + on.Path + ", marker: summary)."}}
+			// The note is untrusted text; the only thing this run may write
+			// is this note's summary block.
+			agCall.WritePath, agCall.WriteMarker = on.Path, "summary"
 			text, est, deferred, merr = runAgentic(ctx, rc, agCall,
 				[]string{"vault_read", "vault_links", "vault_patch"}, 4)
 			if merr == nil && deferred && !rc.DryRun {

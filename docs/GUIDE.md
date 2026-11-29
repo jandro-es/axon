@@ -408,17 +408,25 @@ can drop a page or selection straight into your inbox. AXON writes it to
 `00-Inbox/` and the `capture` automation ingests it on its next tick — no model
 call happens at capture time.
 
-**Bookmarklet.** Create a new bookmark with this as the URL (adjust the port if
-you changed `dashboard.port`). Clicking it on any page opens a small AXON tab
-that captures the URL, title, and any selected text, then closes itself:
+**Bookmarklet.** With AXON running, open
+**http://127.0.0.1:7777/capture/setup** (adjust the port if you changed
+`dashboard.port`) and drag the **Capture to AXON** button to your bookmarks
+bar. Clicking it on any page opens a small AXON tab that captures the URL,
+title, and any selected text, then closes itself.
 
-```
-javascript:(function(){var p=7777;window.open('http://127.0.0.1:'+p+'/capture#u='+encodeURIComponent(location.href)+'&t='+encodeURIComponent(document.title)+'&s='+encodeURIComponent((''+getSelection()).slice(0,2000)));})()
-```
+The bookmarklet carries a token unique to your install, and AXON ignores
+capture links that do not have it. Without that, any website could write into
+your inbox just by sending your browser to the capture address. Two things
+follow:
 
-The bookmarklet opens AXON's own `/capture` page, which performs the actual
-guarded request same-origin — an arbitrary web page cannot POST to the endpoint
-itself (the guard requires a same-origin request carrying a custom header).
+- **A bookmarklet installed before this change has no token and no longer
+  works.** The capture tab says so and links to the setup page; replace the old
+  bookmark with the new one.
+- A page you click the bookmarklet *on* can see the token (a bookmarklet runs
+  inside that page), so use it on pages you mean to capture. To replace the
+  token, delete `capture-token` in the profile's data directory
+  (`~/.axon/profiles/<profile>/`), restart AXON, and install the bookmarklet
+  again from the setup page.
 
 **From the Share sheet (macOS, Companion 0.3.0+).** Install the Companion
 into `/Applications` and launch it once, then switch **Axon** on under System

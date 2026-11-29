@@ -6,7 +6,53 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Security
+
+Four issues from the 2026-11-29 evaluation. None is known to have been
+exploited. Each was reproduced by a test before it was fixed.
+
+- **Any website could write into the vault through `/capture`.** The served
+  capture page posts whatever payload is in its URL hash, and being
+  same-origin its request always passed the header guard — so navigating a
+  browser to `/capture#u=…` wrote an inbox note, which the `capture`
+  automation would then fetch. Reproduced in a headless browser with no
+  click. A capture relayed by the page must now carry a **per-install token**
+  (created at first start in the profile data directory, `capture-token`,
+  mode 0600). **Breaking for bookmarklet users:** an installed bookmarklet has
+  no token and stops working — install the new one from
+  `http://127.0.0.1:7777/capture/setup`. The Companion share extension and
+  other native clients are unaffected. All dashboard responses also now send
+  `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options:
+  DENY`, so the Review and Actions buttons cannot be clickjacked. A page you
+  run the bookmarklet on can read the token; see the GUIDE for rotating it.
+- **Compaction's write tool was not confined.** The agentic `compaction` run
+  held `vault_patch` for any note and block while reading note text that can
+  be an ingested web page; a page that steered the model could have patched
+  `SOUL.md` (loaded into every session) or planted a URL in an inbox note.
+  The run is now confined, by the tool server it spawns, to `axon:summary` in
+  the note being compacted (`axon mcp --write-path/--write-marker`). An
+  agentic run that asks for a write tool without declaring a scope is refused.
+- **Three ways past the MCP system-path guard.** `daily_append` built its path
+  from an unvalidated date (`../.claude/CLAUDE` appended to
+  `.claude/CLAUDE.md`); the guard lower-cased names instead of folding them as
+  the filesystem does (`.obſidian` resolves to `.obsidian` on APFS); and
+  `vault_write` could create a root `CLAUDE.md` or `.mcp.json`. Dates must now
+  be calendar dates; names are compared with Unicode case folding; hidden
+  files and instruction files are refused at any depth; and the guard checks
+  where a path resolves, so a symlink into a system directory is refused too.
+  `action_complete`, which also takes a path, is now guarded. **Behaviour
+  change:** MCP write tools refuse any path with a dot-prefixed segment and
+  any file named `CLAUDE.md` / `CLAUDE.local.md`.
+
 ### Fixed
+
+- **`vault_patch` could delete prose.** Patching a managed block replaced from
+  the first literal occurrence of its start marker — including one written in
+  a sentence, in inline code or in a fenced example — to the real block's end
+  marker, deleting everything between with no error. A marker now counts only
+  when it is alone on its line and, for the start marker, outside a code
+  fence, which is how AXON has always written them. Two start markers for the
+  same block are refused rather than guessed between.
 
 - **The semantic index could stall for good while every run reported `ok`.**
   `knowledge-reindex` sent every unembedded chunk to the embeddings provider

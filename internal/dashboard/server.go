@@ -49,6 +49,10 @@ type Config struct {
 	// CaptureEnabled + Vault power POST /api/capture and GET /capture (ADR-024).
 	// A nil Vault or CaptureEnabled=false disables both (404).
 	CaptureEnabled bool
+	// CaptureToken is the per-install secret a bookmarklet capture must carry
+	// (LoadOrCreateCaptureToken). Empty closes the bookmarklet path; native
+	// clients are unaffected. See handleCapture.
+	CaptureToken string
 	// RelatedEnabled + Searcher power GET /api/related (R8/FR-150). A nil
 	// Searcher or RelatedEnabled=false disables it (404). Zero model calls.
 	RelatedEnabled bool
@@ -97,13 +101,29 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/ask", s.handleAsk)
 	mux.HandleFunc("POST /api/capture", s.handleCapture)
 	mux.HandleFunc("GET /capture", s.handleCapturePage)
+	mux.HandleFunc("GET /capture/setup", s.handleCaptureSetup)
 	mux.HandleFunc("GET /api/related", s.handleRelated)
 	mux.HandleFunc("GET /api/search", s.handleSearch)
 	mux.HandleFunc("GET /api/actions", s.handleActions)
 	mux.HandleFunc("POST /api/actions/complete", s.handleActionComplete)
 	mux.HandleFunc("GET /api/export", s.handleExport)
 	mux.Handle("/", s.staticHandler())
-	return s.guardHost(mux)
+	return forbidFraming(s.guardHost(mux))
+}
+
+// forbidFraming tells browsers that no page — on any origin — may embed a
+// dashboard response in a frame. The dashboard has buttons that change the
+// vault (Review accept, action complete) and a page that writes to it
+// (capture); framed invisibly under another site's content, a click meant for
+// that site lands on them. It wraps the Host guard so refusals carry it too.
+// X-Frame-Options says the same thing to browsers that predate the CSP
+// directive.
+func forbidFraming(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Security-Policy", "frame-ancestors 'none'")
+		w.Header().Set("X-Frame-Options", "DENY")
+		next.ServeHTTP(w, r)
+	})
 }
 
 // guardHost rejects requests whose Host header is not loopback. This defeats

@@ -182,7 +182,7 @@ func (c *ClaudeCode) buildAgenticArgs(req Request) []string {
 	for i, t := range req.Tools {
 		allowed[i] = "mcp__axon__" + t
 	}
-	mcpCfg, _ := c.buildMCPConfig(req.Tools, req.DryRunTools) // runAgentic validates before calling
+	mcpCfg, _ := c.buildMCPConfig(req) // runAgentic validates before calling
 	args := []string{
 		"--print",
 		"--output-format", "stream-json",
@@ -205,14 +205,24 @@ func (c *ClaudeCode) buildAgenticArgs(req Request) []string {
 }
 
 // buildMCPConfig renders the inline --mcp-config JSON: the AXON binary
-// serving ONLY the call's tools (server-side enforcement, FR-86).
-func (c *ClaudeCode) buildMCPConfig(tools []string, dryRun bool) (string, error) {
+// serving ONLY the call's tools (server-side enforcement, FR-86), in
+// report-only mode for a dry run, and confined to the call's write scope
+// when it has one.
+func (c *ClaudeCode) buildMCPConfig(req Request) (string, error) {
 	if c.mcpCommand == "" {
 		return "", fmt.Errorf("agentic run requested but no MCP command wired (ClaudeCodeOptions.MCPCommand)")
 	}
-	args := append(append([]string{}, c.mcpArgs...), "--tools", strings.Join(tools, ","))
-	if dryRun {
+	args := append(append([]string{}, c.mcpArgs...), "--tools", strings.Join(req.Tools, ","))
+	if req.DryRunTools {
 		args = append(args, "--dry-run")
+	}
+	// The write scope travels as flag=value in ONE argument each, so a note
+	// path that begins with a dash can never be parsed as a flag of its own.
+	if req.WritePath != "" {
+		args = append(args, "--write-path="+req.WritePath)
+		if req.WriteMarker != "" {
+			args = append(args, "--write-marker="+req.WriteMarker)
+		}
 	}
 	cfg := map[string]any{
 		"mcpServers": map[string]any{
@@ -237,7 +247,7 @@ var errKilledByBudget = errors.New("killed: run budget exceeded")
 // REAL usage rides back with ErrRunBudgetExceeded so the chokepoint can
 // ledger actual spend, not an estimate.
 func (c *ClaudeCode) runAgentic(ctx context.Context, req Request) (*Response, error) {
-	if _, err := c.buildMCPConfig(req.Tools, req.DryRunTools); err != nil {
+	if _, err := c.buildMCPConfig(req); err != nil {
 		return nil, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, c.agenticTimeout)

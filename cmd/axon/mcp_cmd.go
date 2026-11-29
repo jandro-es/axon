@@ -15,8 +15,7 @@ import (
 )
 
 func newMCPCmd(gf *globalFlags) *cobra.Command {
-	var toolsCSV string
-	var dryRun bool
+	var opts mcpServeOptions
 	cmd := &cobra.Command{
 		Use:   "mcp",
 		Short: "Run the AXON MCP server over stdio (launched by Claude clients)",
@@ -37,16 +36,17 @@ func newMCPCmd(gf *globalFlags) *cobra.Command {
 				return err
 			}
 			defer deps.close()
-			mcpDeps := deps.mcpDeps(nil)
-			if toolsCSV != "" {
-				mcpDeps.ToolFilter = strings.Split(toolsCSV, ",")
+			mcpDeps, err := opts.apply(deps.mcpDeps(nil))
+			if err != nil {
+				return err
 			}
-			mcpDeps.DryRun = dryRun
 			return mcp.Serve(cmd.Context(), mcpDeps)
 		},
 	}
-	cmd.Flags().StringVar(&toolsCSV, "tools", "", "comma-separated tool filter: serve ONLY these tools (agentic runs)")
-	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "report-only: write tools validate and describe changes without mutating (agentic dry-runs)")
+	cmd.Flags().StringVar(&opts.toolsCSV, "tools", "", "comma-separated tool filter: serve ONLY these tools (agentic runs)")
+	cmd.Flags().BoolVar(&opts.dryRun, "dry-run", false, "report-only: write tools validate and describe changes without mutating (agentic dry-runs)")
+	cmd.Flags().StringVar(&opts.writePath, "write-path", "", "confine writes to this one vault-relative note: only vault_patch on it is accepted (agentic runs)")
+	cmd.Flags().StringVar(&opts.writeMarker, "write-marker", "", "with --write-path: confine writes to this one axon:<marker> block of that note")
 	cmd.AddCommand(newMCPInstallCmd(gf))
 	return cmd
 }
@@ -171,4 +171,29 @@ func newMCPInstallCmd(gf *globalFlags) *cobra.Command {
 	cmd.Flags().StringVar(&client, "client", "", "client to wire: code|desktop (required unless --print)")
 	cmd.Flags().BoolVar(&printOnly, "print", false, "print the registration JSON instead of writing it")
 	return cmd
+}
+
+// mcpServeOptions are the `axon mcp` serve flags. An interactive client
+// launches the server with none of them; an agentic automation run sets the
+// tool filter and, when it can write, the write scope.
+type mcpServeOptions struct {
+	toolsCSV    string
+	dryRun      bool
+	writePath   string
+	writeMarker string
+}
+
+// apply folds the flags into the server's dependencies. A write marker without
+// a write path is refused: starting unscoped would give a caller that meant to
+// be confined the whole vault.
+func (o mcpServeOptions) apply(deps mcp.Deps) (mcp.Deps, error) {
+	if o.writeMarker != "" && o.writePath == "" {
+		return deps, fmt.Errorf("--write-marker requires --write-path")
+	}
+	if o.toolsCSV != "" {
+		deps.ToolFilter = strings.Split(o.toolsCSV, ",")
+	}
+	deps.DryRun = o.dryRun
+	deps.WriteScope = mcp.WriteScope{Path: o.writePath, Marker: o.writeMarker}
+	return deps, nil
 }
