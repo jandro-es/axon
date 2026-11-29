@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.9.3] — 2026-11-29
+
+**Private by default.** A security release with one change: AXON's database
+and data dir are closed to other accounts on the machine. It completes the
+set started in 1.9.2. No schema change (stays v7), no new FR or ADR number,
+no new built-in automation (still 26).
+
+**On upgrade:** nothing to do. The first `axon start` on this version
+tightens an existing install and prints what it changed; `axon doctor`'s new
+`data-permissions` check confirms it.
+
 ### Security
 
 - **The database is no longer readable by other accounts on the machine.**
@@ -1662,7 +1673,8 @@ The initial feature-complete build, implemented in phases against
   `config get/set`. *(PDF ingestion, the api_key adapter and `config get/set`
   were implemented in 0.10.0.)*
 
-[Unreleased]: https://github.com/jandro-es/axon/compare/v1.9.2...HEAD
+[Unreleased]: https://github.com/jandro-es/axon/compare/v1.9.3...HEAD
+[1.9.3]: https://github.com/jandro-es/axon/releases/tag/v1.9.3
 [1.9.2]: https://github.com/jandro-es/axon/releases/tag/v1.9.2
 [1.9.1]: https://github.com/jandro-es/axon/releases/tag/v1.9.1
 [1.9.0]: https://github.com/jandro-es/axon/releases/tag/v1.9.0
