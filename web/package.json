@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build && touch dist/.gitkeep",
+    "test": "node --test src/",
     "preview": "vite preview"
   },
   "dependencies": {

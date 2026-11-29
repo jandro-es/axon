@@ -6,6 +6,22 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- **Accept a whole group of link suggestions at once.** The Review tab now
+  groups proposals under the heading each automation run filed them under, and
+  a group with two or more link suggestions has an **Accept all** button. One
+  confirmed click applies every link suggestion in the group — the same
+  wikilink-safe `axon:links` append as accepting each in turn — and resolves
+  their queue lines in a single rewrite. A suggestion that cannot be applied
+  because its note was moved or deleted since it was proposed is reported and
+  left pending; it does not stop the rest. Only link suggestions are batched:
+  triage moves, merges, memory reconciliations and the others each keep their
+  own click. Also available as `{"action":"accept-section","section":"…"}` on
+  `POST /api/review/action`, behind the same guard as the single-item actions.
+  The single-item accept now says `note "…" no longer exists` instead of
+  echoing a filesystem path. No schema change, no new automation.
+
 ## [1.9.0] — 2026-11-29
 
 **Make it true.** A reliability and security release. It comes from evaluating
