@@ -4,12 +4,17 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"net"
 	"os"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jandro-es/axon/internal/config"
 	"github.com/jandro-es/axon/internal/db"
+	"github.com/jandro-es/axon/internal/review"
+	"github.com/jandro-es/axon/internal/vault"
 )
 
 // Outcome checks look at what the automations actually did, not at whether
@@ -163,4 +168,68 @@ func oneLine(s string, limit int) string {
 		s = strings.ToValidUTF8(s[:limit], "") + "…"
 	}
 	return s
+}
+
+// A review backlog: at least reviewStaleMinItems proposals have waited longer
+// than reviewStaleAge. A handful of old items is somebody thinking it over; a
+// pile is proposals arriving faster than anyone resolves them, at which point
+// the automations that feed the queue are doing work nobody uses.
+const (
+	reviewStaleAge      = 30 * 24 * time.Hour
+	reviewStaleMinItems = 10
+)
+
+// sectionDateRe reads the date the proposing automation stamps on a queue
+// section heading: "Link suggestions (2026-08-19 00:11)", "Self-check (2026-08-21)".
+var sectionDateRe = regexp.MustCompile(`\((\d{4}-\d{2}-\d{2})(?: \d{2}:\d{2})?\)\s*$`)
+
+// reviewQueueCheck reports how much is waiting in the review queue and for how
+// long. An item's age is its section's date; items under an undated heading
+// count as pending but never as stale. Read-only and tolerant — no vault or an
+// unreadable queue is reported as ok.
+func reviewQueueCheck(p config.Profile, paths config.ResolvedPaths, now time.Time) Check {
+	const name = "review-queue"
+	if paths.VaultPath == "" {
+		return Check{Name: name, Status: StatusOK, Detail: "no vault configured"}
+	}
+	items, err := review.Load(context.Background(), vault.NewFS(paths.VaultPath))
+	if err != nil {
+		return Check{Name: name, Status: StatusOK, Detail: "review queue not readable; skipped"}
+	}
+	pending, stale := 0, 0
+	oldest := ""
+	cutoff := now.UTC().Add(-reviewStaleAge).Format("2006-01-02")
+	for _, it := range items {
+		if it.Checked {
+			continue
+		}
+		pending++
+		m := sectionDateRe.FindStringSubmatch(it.Section)
+		if m == nil {
+			continue
+		}
+		if oldest == "" || m[1] < oldest {
+			oldest = m[1]
+		}
+		if m[1] <= cutoff {
+			stale++
+		}
+	}
+	switch {
+	case pending == 0:
+		return Check{Name: name, Status: StatusOK, Detail: "nothing waiting for review"}
+	case stale < reviewStaleMinItems:
+		detail := fmt.Sprintf("%d waiting for review", pending)
+		if oldest != "" {
+			detail += " (oldest " + oldest + ")"
+		}
+		return Check{Name: name, Status: StatusOK, Detail: detail}
+	}
+	c := Check{Name: name, Status: StatusWarn,
+		Detail: fmt.Sprintf("%d items waiting for review, %d for more than %d days (oldest %s) — accept or dismiss them in the dashboard Review tab, or switch off the automations whose proposals you do not use",
+			pending, stale, int(reviewStaleAge.Hours()/24), oldest)}
+	if p.Dashboard.Host != "" && p.Dashboard.Port > 0 {
+		c.Fix = "http://" + net.JoinHostPort(p.Dashboard.Host, strconv.Itoa(p.Dashboard.Port))
+	}
+	return c
 }
