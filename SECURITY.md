@@ -48,5 +48,7 @@ wikilink-safe.
 
 ## Supported versions
 
-This is pre-1.0 software; security fixes target the latest `main`. Pin a commit
-if you need stability and watch the repository for advisories.
+Security fixes are made on `main` and shipped in the next release; only the
+latest release is supported. Run `axon update` to get it (the dashboard and
+`axon doctor` say when one is available), and see the
+[changelog](CHANGELOG.md) for what each release fixed.

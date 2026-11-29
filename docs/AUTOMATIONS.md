@@ -7,8 +7,9 @@ AXON ships 26 automations. Five rules govern all of them:
    last run?") and skips cleanly when nothing changed — a skipped run costs
    zero tokens.
 2. **Every model call goes through the token chokepoint** (pre-flight
-   estimate, budget check, post-hoc ledger). Eight automations are
-   **zero-model** and never spend a token at all.
+   estimate, budget check, post-hoc ledger). Twelve automations make no
+   Claude call at all (marked `none` or `no call` in the table at the end)
+   and never spend a token.
 3. **Every vault write is wikilink-safe** and lands in `axon:*` managed blocks
    — human prose is never edited, and nothing is ever deleted.
 4. **`budget-guard` pauses everything non-essential** when spend crosses the
@@ -282,5 +283,5 @@ budget enforcement, dry-run, the change-gate that skips when nothing moved, and
 wikilink-safe writing.
 
 See the worked example in `docs/GUIDE.md` (§"Write your own automation"), the
-full vocabulary in `docs/06-component-automation-engine.md` §5b, and the
+full vocabulary in `docs/internal/06-component-automation-engine.md` §5b, and the
 commented block in `axon.config.example.yaml`.

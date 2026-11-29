@@ -79,9 +79,9 @@ around it in Swift.
 
 ## Traceability
 
-The design lives in `docs/` — the requirements (`docs/03-requirements.md`,
+The design lives in `docs/` — the requirements (`docs/internal/03-requirements.md`,
 `FR-*`/`NFR-*`) are the contract, and the architecture decisions are in
-`docs/02-architecture.md` (`ADR-*`). When you add or change behaviour, reference
+`docs/internal/02-architecture.md` (`ADR-*`). When you add or change behaviour, reference
 the relevant IDs in your PR, and add an ADR for any significant architectural
 deviation.
 
