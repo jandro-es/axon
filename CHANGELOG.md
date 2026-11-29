@@ -6,6 +6,20 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.9.2] — 2026-11-29
+
+**Fail closed.** A security release: three settings or inputs whose wrong
+values used to be accepted, and quietly left the owner unprotected, are now
+refused. Also in this entry: the two Companion wizard fixes that shipped as
+`companion-v0.3.1`, and the documentation reorganisation. No schema change
+(stays v7), no new FR or ADR number, no new built-in automation (still 26).
+
+**On upgrade:** AXON will not start if `policy.redaction_rules` contains a
+pattern that does not compile, or if `dashboard.host` is anything other than
+`127.0.0.1`, `localhost` or `::1`. Run `axon config validate` to check; the
+message names the setting and the value. A config that has neither problem
+needs nothing done.
+
 ### Security
 
 Three settings or inputs whose wrong values used to fail open. **Two of these
@@ -1623,7 +1637,8 @@ The initial feature-complete build, implemented in phases against
   `config get/set`. *(PDF ingestion, the api_key adapter and `config get/set`
   were implemented in 0.10.0.)*
 
-[Unreleased]: https://github.com/jandro-es/axon/compare/v1.9.1...HEAD
+[Unreleased]: https://github.com/jandro-es/axon/compare/v1.9.2...HEAD
+[1.9.2]: https://github.com/jandro-es/axon/releases/tag/v1.9.2
 [1.9.1]: https://github.com/jandro-es/axon/releases/tag/v1.9.1
 [1.9.0]: https://github.com/jandro-es/axon/releases/tag/v1.9.0
 [1.8.1]: https://github.com/jandro-es/axon/releases/tag/v1.8.1

@@ -14,7 +14,7 @@ file with the example, `axon.config.example.yaml`.
 
 **AXON will not start after an update, and names a `redaction_rules` entry or
 `dashboard.host`.**
-From the release after 1.9.1, two settings that used to be accepted are
+From AXON 1.9.2, two settings that used to be accepted are
 refused, because a wrong value left you unprotected without saying so:
 
 - *A redaction rule that is not a valid pattern.* It used to be ignored, so
