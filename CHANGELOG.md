@@ -34,6 +34,23 @@ All notable changes to this project are documented here. The format is based on
   batched path. No schema change (stays v7), no new FR — `docs/05` step 10
   already required batching.
 
+- **Failed Claude runs recorded no reason.** The adapter kept the first 1,024
+  bytes of the CLI's stdout as the failure message. Current `claude` releases
+  lead their JSON result with usage and telemetry fields, so the reason
+  (`"result"`, past byte 1,100 in CLI 2.1.332) was cut off and `runs.error`
+  held a fragment of JSON. Tool-using (agentic) runs fared worse: in
+  stream-json mode the CLI reports a failure only as a result event on stdout
+  and leaves stderr empty, and that path passed stderr alone — so those runs
+  were recorded as a bare `exit status 1: `. On one install that was 31 failed
+  runs with no usable cause, 12 of them compaction.
+  The message now carries the reason parsed from the CLI's result object, for
+  example `Failed to authenticate. API Error: 401 OAuth access token is
+  invalid. (api_error_status 401, authentication_error, terminal_reason
+  api_error)`, on both paths. Output that is not a result object (plain-text
+  login prompts, crashes) is still included as before, and the message is
+  still capped. No schema change, no new FR. Already-recorded failures are not
+  rewritten.
+
 ### Added
 
 - **`embedding-coverage` doctor check.** `axon doctor` compared nothing to

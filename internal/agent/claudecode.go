@@ -223,6 +223,10 @@ func (c *ClaudeCode) buildMCPConfig(tools []string, dryRun bool) (string, error)
 	return string(raw), err
 }
 
+// maxPlainStdout bounds the non-JSON stdout an agentic run keeps for its
+// failure message (failureOutput caps what is finally reported).
+const maxPlainStdout = 4096
+
 // errKilledByBudget is what execClaudeStream reports after an onLine-requested
 // kill; runAgentic maps it onto ErrRunBudgetExceeded with context.
 var errKilledByBudget = errors.New("killed: run budget exceeded")
@@ -241,10 +245,23 @@ func (c *ClaudeCode) runAgentic(ctx context.Context, req Request) (*Response, er
 
 	var acc Usage
 	var final *Response
+	// In stream-json mode a failure is reported on STDOUT — as the final result
+	// event, or as plain text for the failures the CLI does not wrap — and
+	// stderr is usually empty. Keep both for the failure message; the lines are
+	// copied because the scanner reuses its buffer.
+	var resultLine []byte
+	var plain bytes.Buffer
 	onLine := func(line []byte) bool {
-		f, _ := accumulateStreamEvent(line, &acc)
-		if f != nil {
+		f, counted := accumulateStreamEvent(line, &acc)
+		switch {
+		case f != nil:
 			final = f
+			resultLine = append(resultLine[:0], line...)
+		case !counted && plain.Len() < maxPlainStdout:
+			if t := bytes.TrimSpace(line); len(t) > 0 && !json.Valid(t) {
+				plain.Write(t)
+				plain.WriteByte('\n')
+			}
 		}
 		return req.RunBudgetTokens > 0 &&
 			acc.InputTokens+acc.OutputTokens > req.RunBudgetTokens
@@ -259,7 +276,11 @@ func (c *ClaudeCode) runAgentic(ctx context.Context, req Request) (*Response, er
 	if err != nil {
 		// Turn-limit exhaustion or any other failure: surface with the
 		// partial usage so the ledger records real spend.
-		return partial, fmt.Errorf("claude -p agentic %q: %w: %s", req.Operation, err, failureOutput(nil, stderr))
+		stdout := resultLine
+		if stdout == nil {
+			stdout = plain.Bytes()
+		}
+		return partial, fmt.Errorf("claude -p agentic %q: %w: %s", req.Operation, err, failureOutput(stdout, stderr))
 	}
 	if final == nil {
 		return partial, fmt.Errorf("claude -p agentic %q: stream ended without a result event", req.Operation)
@@ -344,16 +365,70 @@ func (c *ClaudeCode) buildEnv() []string {
 // Code prints many failures (auth, model access) to STDOUT in --print mode, so
 // stderr alone is often blank — include both, capped because the message is
 // persisted (runs.error, token events).
+//
+// When stdout is the CLI's JSON result object, the message carries the reason
+// parsed out of it rather than the object's first bytes: the CLI leads with
+// usage and telemetry fields, so a prefix of the raw JSON holds no cause at
+// all (in CLI 2.1.332 "result" starts past byte 1100). Anything else — plain
+// text, JSON we do not recognise — is still included raw.
 func failureOutput(stdout, stderr []byte) string {
 	const capPerStream = 1024
 	parts := make([]string, 0, 2)
 	if s := truncate(strings.TrimSpace(string(stderr)), capPerStream); s != "" {
 		parts = append(parts, s)
 	}
-	if s := truncate(strings.TrimSpace(string(stdout)), capPerStream); s != "" {
+	if reason, ok := failureReason(stdout); ok {
+		parts = append(parts, truncate(reason, capPerStream))
+	} else if s := truncate(strings.TrimSpace(string(stdout)), capPerStream); s != "" {
 		parts = append(parts, "stdout: "+s)
 	}
 	return strings.Join(parts, "; ")
+}
+
+// cliFailure is the part of the CLI's result object (the whole of stdout with
+// --output-format json, the final event with stream-json) that says why a run
+// failed. Verified against the live CLI; a schema change is a one-struct fix.
+type cliFailure struct {
+	IsError        bool            `json:"is_error"`
+	Subtype        string          `json:"subtype"` // "success" even on API errors; error_* otherwise
+	Result         string          `json:"result"`
+	TerminalReason string          `json:"terminal_reason"`
+	APIErrorStatus json.RawMessage `json:"api_error_status"` // number or null
+	APIErrorType   string          `json:"api_error_type"`
+}
+
+// failureReason extracts a one-line cause from the CLI's result object, e.g.
+// "Failed to authenticate. API Error: 401 … (api_error_status 401,
+// authentication_error, terminal_reason api_error)". It reports false when
+// stdout is not an error result, so the caller falls back to the raw output.
+func failureReason(stdout []byte) (string, bool) {
+	var f cliFailure
+	if err := json.Unmarshal(bytes.TrimSpace(stdout), &f); err != nil || !f.IsError {
+		return "", false
+	}
+	reason := strings.TrimSpace(f.Result)
+	if reason == "" && f.Subtype != "success" {
+		reason = f.Subtype
+	}
+	var details []string
+	if status := strings.TrimSpace(string(f.APIErrorStatus)); status != "" && status != "null" {
+		details = append(details, "api_error_status "+status)
+	}
+	if f.APIErrorType != "" {
+		details = append(details, f.APIErrorType)
+	}
+	if f.TerminalReason != "" {
+		details = append(details, "terminal_reason "+f.TerminalReason)
+	}
+	switch {
+	case reason == "" && len(details) == 0:
+		return "", false
+	case reason == "":
+		return strings.Join(details, ", "), true
+	case len(details) == 0:
+		return reason, true
+	}
+	return reason + " (" + strings.Join(details, ", ") + ")", true
 }
 
 func truncate(s string, n int) string {
