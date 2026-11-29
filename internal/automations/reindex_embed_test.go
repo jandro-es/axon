@@ -10,7 +10,7 @@ import (
 )
 
 // downEmbedder is an embedding provider whose every request fails, as Ollama
-// does when it is stopped or a request outruns its timeout.
+// does when it is stopped.
 type downEmbedder struct{}
 
 func (downEmbedder) Embed(context.Context, []string) ([][]float32, error) {

@@ -23,7 +23,7 @@ type batchEmbedder struct {
 func (e *batchEmbedder) Embed(_ context.Context, texts []string) ([][]float32, error) {
 	e.sizes = append(e.sizes, len(texts))
 	if e.always || e.failOn[len(e.sizes)] {
-		return nil, errors.New("ollama embed request: context deadline exceeded")
+		return nil, errors.New("ollama embed: status 400: connection reset by peer")
 	}
 	out := make([][]float32, len(texts))
 	for i := range texts {
@@ -56,9 +56,9 @@ func countVectors(t *testing.T, d *sql.DB) int {
 	return n
 }
 
-// One request for the whole backlog is what stalled a real index: the request
-// outgrew the provider's timeout and could never succeed. The backlog must go
-// out in batch_size pieces.
+// One request for the whole backlog is what stalled a real index: Ollama
+// rejects an oversized request outright, so it could never succeed. The
+// backlog must go out in batch_size pieces.
 func TestReembedPendingEmbedsInBatches(t *testing.T) {
 	d := migratedDB(t)
 	seedPendingChunks(t, d, 70)
@@ -90,7 +90,7 @@ func TestReembedPendingKeepsProgressWhenABatchFails(t *testing.T) {
 	if err == nil {
 		t.Fatal("want an error reporting the failed batch, got nil")
 	}
-	if !strings.Contains(err.Error(), "32 of 70") || !strings.Contains(err.Error(), "deadline exceeded") {
+	if !strings.Contains(err.Error(), "32 of 70") || !strings.Contains(err.Error(), "connection reset by peer") {
 		t.Errorf("error = %q, want it to say 32 of 70 chunks failed and carry the cause", err)
 	}
 	if res.Embedded != 38 || res.Failed != 32 {

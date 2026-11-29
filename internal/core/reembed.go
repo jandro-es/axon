@@ -21,7 +21,7 @@ type ReembedResult struct {
 const defaultEmbedBatch = 32
 
 // maxConsecutiveEmbedFailures stops a run once this many batches in a row have
-// failed: the provider is down, so further requests only burn timeouts.
+// failed: the provider is down, so further requests would only fail the same way.
 const maxConsecutiveEmbedFailures = 3
 
 // ReembedPending embeds chunks that have no stored vector (or all chunks when
@@ -32,8 +32,10 @@ const maxConsecutiveEmbedFailures = 3
 //
 // Chunks go to the provider batchSize at a time and each batch's vectors are
 // stored before the next request. Sending the whole backlog in one request is
-// what stalled a real index: once it outgrew the provider's timeout it could
-// never succeed, and nothing was kept. A failed batch is skipped, not fatal, so
+// what stalled a real index: Ollama answers an oversized /api/embed request
+// (observed at 3,634 inputs, 8.3 MB) with HTTP 400 — its runner connection
+// resets — so past some backlog size the request could never succeed, and
+// nothing was kept. A failed batch is skipped, not fatal, so
 // one bad batch cannot pin the chunks behind it; the returned error reports how
 // many chunks are still pending and the first cause, and the result still
 // carries what was embedded.

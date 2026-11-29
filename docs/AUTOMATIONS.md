@@ -39,7 +39,12 @@ not** synthesise unless there's something noteworthy; the narrative is opt-in
 
 ### `knowledge-reindex` — on, zero-model, daily 02:00
 Rebuilds the notes mirror, link graph and embeddings from the vault — the
-nightly proof that SQLite is disposable. **Does not** modify the vault at all.
+nightly proof that SQLite is disposable. Embeds pending chunks
+`embeddings.batch_size` at a time and keeps what it has embedded if a batch
+fails. It also runs when the vault is unchanged but chunks are still waiting
+for a vector. **Fails** (rather than reporting `ok`) if the embeddings provider
+could not embed everything; the message carries the provider's error.
+**Does not** modify the vault at all.
 
 ### `context-export` — on, zero-model, weekly Sun 04:00
 Portable snapshot bundle (manifest + Markdown + JSON) into `.axon/exports/`.
