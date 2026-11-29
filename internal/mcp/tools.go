@@ -385,7 +385,10 @@ func (t *Tools) DailyAppend(ctx context.Context, in DailyAppendIn, today string)
 			return DailyAppendOut{}, err
 		}
 	}
-	if err := t.deps.Vault.Append(path, strings.TrimRight(in.Content, "\n")+"\n"); err != nil {
+	// The text is a model's, and daily notes carry blocks AXON patches
+	// (heartbeat, briefing): a forged marker here would make those patches
+	// refuse the note as ambiguous.
+	if err := t.deps.Vault.Append(path, vault.NeutralizeMarkers(strings.TrimRight(in.Content, "\n"))+"\n"); err != nil {
 		return DailyAppendOut{}, err
 	}
 	return DailyAppendOut{OK: true, Path: path, Applied: true}, nil

@@ -224,8 +224,8 @@ func neutralizeMarkers(text string) string {
 }
 
 // NeutralizeMarkers makes axon managed-block markers in untrusted text inert,
-// so content written into a managed block cannot terminate it early and land
-// in the note's human region. Every caller that Patches text derived from
-// note bodies, fetched sources, or model output must apply it — Patch itself
-// does not, because callers own their own content's trust level.
+// so it cannot open or close a managed block. Patch applies it to block
+// content itself; use this for text that reaches a note by another route —
+// Append, or a note body assembled by hand — when that text came from a model,
+// a fetched source, or another note. It is idempotent.
 func NeutralizeMarkers(text string) string { return neutralizeMarkers(text) }
