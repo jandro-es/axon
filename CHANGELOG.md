@@ -38,8 +38,11 @@ refused at start, with a message naming the setting.
   reads, so a file swapped for a link after listing is not read either; the
   watch-folder copy fallback opens its source the same way. `axon ingest
   <path>` is unchanged: a link you name yourself is still followed.
-  **Limit:** an audio file is handed to the transcriber by path, so it is
-  checked before the hand-off but not in the open.
+  A recording has to be opened by name by an external transcriber, so the
+  sweep first copies it, through a no-follow open, to a private temporary
+  file; the transcriber, the hash and the archive copy all work from that, and
+  the copy is removed afterwards. This costs one extra copy of each recording
+  swept from the inbox.
 
 ### Fixed
 
