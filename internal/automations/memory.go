@@ -115,7 +115,7 @@ func (m MemoryDistill) distil(ctx context.Context, rc RunCtx) (RunResult, error)
 		return RunResult{}, err
 	}
 	if deferred {
-		return RunResult{Summary: "memory-distill deferred (budget)", EstimatedTokens: est}, nil
+		return RunResult{Deferred: true, Summary: "memory-distill deferred (budget)", EstimatedTokens: est}, nil
 	}
 	newFacts, conflicts := parseDistillOutput(text, existing)
 
@@ -203,7 +203,7 @@ func (m MemoryDistill) compact(ctx context.Context, rc RunCtx, entries []string)
 		return RunResult{}, err
 	}
 	if deferred {
-		return RunResult{Summary: "memory-distill (compact) deferred (budget)", EstimatedTokens: est}, nil
+		return RunResult{Deferred: true, Summary: "memory-distill (compact) deferred (budget)", EstimatedTokens: est}, nil
 	}
 	summary := parseMemoryProposals(text)
 	if len(summary) == 0 {

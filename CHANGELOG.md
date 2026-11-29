@@ -54,6 +54,30 @@ exploited. Each was reproduced by a test before it was fixed.
 
 ### Fixed
 
+- **The weekly knowledge digest never ran.** It is scheduled for Monday 08:00
+  and counted sources ingested "this week" — since that same Monday 00:00 —
+  so the week that had just ended was never in its window. On one install it
+  skipped 23 Mondays out of 23 with "no new sources this week". The window is
+  now **everything ingested since the last digest** (the last 7 days on the
+  first run, or after upgrading). That holds under any schedule, and a Monday
+  the machine was off no longer drops that week: the next digest covers both.
+  The note is named for the day it is written
+  (`MOCs/Knowledge Digest <date>.md`), and a second digest on the same day
+  gets its own file instead of being silently discarded after the tokens were
+  spent.
+- **A run the budget deferred was recorded as done.** The engine saved an
+  automation's change-gate cursor after any run that returned no error. A run
+  whose model call was deferred for budget returns no error and does nothing,
+  so its material was marked handled and skipped until something else
+  changed — an inbox note that arrived while over budget was never triaged.
+  Such a run now reports itself as deferred and the cursor stays where it
+  was, so the next tick offers the same work again. Applies to daily-log,
+  inbox-triage, compaction, knowledge-digest, memory-distill, entity-pages,
+  action-extract, session-distill and prompt recipes. Runs where the budget
+  only skips an optional step (heartbeat's synthesis line, the briefing and
+  project-pulse narratives) are unchanged. **Behaviour change:** while over
+  budget, a deferred automation retries on every tick; each retry is refused
+  before it reaches the model, so it costs no tokens but adds a run row.
 - **`vault_patch` could delete prose.** Patching a managed block replaced from
   the first literal occurrence of its start marker — including one written in
   a sentence, in inline code or in a fenced example — to the real block's end

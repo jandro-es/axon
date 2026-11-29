@@ -97,6 +97,7 @@ func (s SessionDistill) Run(ctx context.Context, rc RunCtx) (RunResult, error) {
 	var (
 		changes                            []string
 		distilled, entries, empty, skipped int
+		deferredRun                        bool // budget left sessions pending
 	)
 	for _, id := range ready {
 		p := pending[id]
@@ -140,6 +141,7 @@ func (s SessionDistill) Run(ctx context.Context, rc RunCtx) (RunResult, error) {
 		if deferred {
 			// Budget pressure: leave this and the rest pending for next tick.
 			changes = append(changes, "budget defer: remaining sessions stay pending")
+			deferredRun = true
 			break
 		}
 
@@ -173,7 +175,8 @@ func (s SessionDistill) Run(ctx context.Context, rc RunCtx) (RunResult, error) {
 	return RunResult{
 		Summary: fmt.Sprintf("distilled %d session(s): %d entr(ies) remembered, %d empty, %d skipped",
 			distilled, entries, empty, skipped),
-		Changes: changes,
+		Changes:  changes,
+		Deferred: deferredRun,
 	}, nil
 }
 

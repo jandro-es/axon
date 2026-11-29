@@ -33,6 +33,16 @@ type RunResult struct {
 	Summary         string   // one-line human summary
 	Changes         []string // intended/applied edits, shown in dry-run and stored in runs.changes
 	EstimatedTokens int      // pre-flight estimate for a model call (0 for no-model automations)
+	// Deferred reports that the run stopped short of its work for a reason
+	// that will pass — in practice, the budget deferred a model call it could
+	// not do without — and that the same material must be offered again. The
+	// engine then leaves the change-gate cursor where it was: saving it would
+	// record the material as handled, and the next tick would skip it.
+	//
+	// Not for an OPTIONAL model step the budget skipped (heartbeat's synthesis
+	// line, the briefing's narrative): there the run still wrote its output,
+	// and re-running every tick to retry a nicety would be waste.
+	Deferred bool
 }
 
 // RunCtx gives an automation everything it needs, all wikilink-safe and

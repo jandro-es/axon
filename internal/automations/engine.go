@@ -171,7 +171,9 @@ func (e *Engine) Run(ctx context.Context, a Automation, dryRun bool) (Outcome, e
 	// a dry-run never "consumes" the change. A dropped cursor write would make
 	// the next tick re-detect the same material as "changed" and re-spend tokens,
 	// so surface the failure rather than swallowing it.
-	if !dryRun && change.Cursor != "" {
+	// A deferred run has not handled the material either (RunResult.Deferred):
+	// its cursor stays put so the next tick offers the same work again.
+	if !dryRun && !res.Deferred && change.Cursor != "" {
 		if err := db.SetCursor(dbCtx, e.deps.DB, name, change.Cursor, e.now().UTC().Format(time.RFC3339)); err != nil {
 			e.deps.Log.Warn("failed to persist change-gate cursor; automation may re-run on unchanged material",
 				"automation", name, "error", err)

@@ -131,6 +131,7 @@ func (a ActionExtract) Run(ctx context.Context, rc RunCtx) (RunResult, error) {
 
 	var changes, queue []string
 	est := 0
+	deferredRun := false // the budget stopped the scan before every note was read
 	for _, ns := range notes {
 		n, err := rc.Vault.Read(ctx, ns.Path)
 		if err != nil {
@@ -142,6 +143,7 @@ func (a ActionExtract) Run(ctx context.Context, rc RunCtx) (RunResult, error) {
 		}
 		est += e2
 		if deferred {
+			deferredRun = true
 			break // budget — stop scanning, keep what we have
 		}
 		src := stripExt(ns.Path)
@@ -167,5 +169,5 @@ func (a ActionExtract) Run(ctx context.Context, rc RunCtx) (RunResult, error) {
 		}
 		saveProposalMemory(ctx, rc, actionExtractState, proposed)
 	}
-	return RunResult{Summary: fmt.Sprintf("action-extract proposed %d action(s)", len(changes)), Changes: changes, EstimatedTokens: est}, nil
+	return RunResult{Summary: fmt.Sprintf("action-extract proposed %d action(s)", len(changes)), Changes: changes, EstimatedTokens: est, Deferred: deferredRun}, nil
 }

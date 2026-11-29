@@ -631,7 +631,7 @@ The standard automations (each toggleable in config, gated by `allowed_automatio
 | `daily-log` | yes | Synthesises today's note into its `axon:summary` block. |
 | `inbox-triage` | yes | Classifies inbox items into PARA, proposes structured moves/tags to the review queue. |
 | `compaction` | yes | Distils oversized notes into durable summaries (agentic by default: checks backlinks, writes via `vault_patch`). |
-| `knowledge-digest` | yes | Weekly digest of newly ingested sources (agentic by default: reads the week's sources for grounded wikilinks). |
+| `knowledge-digest` | yes | Weekly digest of everything ingested since the last digest (agentic by default: reads the new sources for grounded wikilinks). |
 | `memory-distill` | yes | Distils recent activity into durable entries in `MEMORY.md`'s managed block (§18). |
 | `session-distill` | yes | Distils finished Claude Code sessions (recorded by the Stop/SessionEnd hooks) into MEMORY entries — decisions, lessons, preferences (§18). |
 | `research-questions` | yes | Weekly: answers standing questions in `03-Resources/Research Questions.md` from your vault (grounded), into an `axon:answers` block. Off by default. |

@@ -35,7 +35,7 @@ type Automation interface {
 2. `detectChange()`. If `!changed` → close run `status=skipped, skip_reason=reason`, **no model call**, emit event, release lock. (FR-31)
 3. Budget pre-check via token manager; if the automation's `budget_tokens` or the profile window is exhausted → `status=skipped, skip_reason=budget`.
 4. `run()` builds minimal context (retrieval, not vault dumps), pre-flights a token **estimate** via the token manager (exact `count_tokens` only in `api_key` mode), picks the model, does the work, and (unless `dryRun`) applies wikilink-safe writes.
-5. Record tokens (and cost in `api_key` mode) to the ledger linked by `run_id`; write a diff summary into `runs.changes`; emit event; release lock.
+5. Record tokens (and cost in `api_key` mode) to the ledger linked by `run_id`; write a diff summary into `runs.changes`; emit event; release lock. The change-gate cursor from step 2 is persisted here, and only for a run that **completed**: a dry run never consumes the change, and neither does a run that returns `RunResult.Deferred` — one that stopped short because the budget deferred a model call it needed. Its material is offered again on the next tick. (An optional model step the budget skips, with the run's output still written, is not deferred.)
 6. On error: `status=failed`, capture message, never leave a half-edited note (atomic/staged writes).
 
 ## 3. The standard automations
@@ -61,7 +61,7 @@ Produces a portable snapshot bundle in `.axon/exports/<timestamp>/`: a manifest 
 Walks the vault, recomputes note/chunk hashes, re-embeds changed chunks, rebuilds the link graph and FTS index, retries any `pending` embeddings. Keeps the derived DB consistent with the vault (ADR-006). Daily, cheap, no Claude.
 
 ### knowledge-digest (weekly)
-Surfaces what was ingested this week and the connections it created: clusters new sources, proposes MOC additions and cross-links, writes a digest note. Synthesis model, gated on "any new sources this week".
+Surfaces what was newly ingested and the connections it created: clusters new sources, proposes MOC additions and cross-links, writes a digest note. Synthesis model, gated on "any sources ingested since the last digest" — the cursor is that digest's high-water mark (`through:<RFC3339>`), with a 7-day look-back on the first run. The window is deliberately not the calendar week: the digest runs Monday 08:00, and "this week" at that moment is eight hours old.
 
 ### link-suggester
 Vector-similarity sweep (no model needed for candidate generation; optional Haiku to phrase the rationale) proposing Zettelkasten links between notes that are semantically close but not yet linked. Writes ranked suggestions to `.axon/review-queue.md`. The core "AI surfaces connections you'd miss" feature, kept cheap by doing the heavy lifting in vector space. Since FR-205 the scan is **orphan-first**: it stops once the proposal budget is spent, so it starts with notes that have no links in or out rather than walking the vault alphabetically (a lexical walk spent the whole budget before ever reaching a late-sorting orphan).
