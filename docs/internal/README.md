@@ -6,6 +6,34 @@ or agent, and they assume you know the codebase. **If you want to use AXON,
 start with the [README](../../README.md) and the [guide](../GUIDE.md)
 instead.**
 
+## The design in one screen
+
+The vault (plain Markdown) is the durable memory; the `axon` daemon is the
+runtime around it; Claude does the reasoning and Ollama the embeddings. The
+daemon owns one SQLite file per profile — derived from the vault and fully
+rebuildable with `axon reindex` — plus the ingestion pipeline, the scheduler,
+the token chokepoint, an MCP server of wikilink-safe tools, and the embedded
+dashboard.
+
+![AXON system architecture](../diagrams/architecture.svg)
+
+The principles every change is held to:
+
+- **Local-first.** All state on the user's disk.
+- **The vault is the source of truth.** Databases are derived and disposable.
+- **Token frugality is a feature.** Measured, budgeted, justified; local
+  models for the cheap work.
+- **Deterministic where it matters.** Budgets, redaction, egress allow-lists
+  and wikilink integrity are enforced by code and hooks, never by asking the
+  model nicely.
+- **Observable.** Nothing happens silently.
+
+The two rules no change may break are in [`CLAUDE.md`](../../CLAUDE.md): no
+model call bypasses the token manager, and no vault change bypasses the
+wikilink-safe helpers. More diagrams are in [`../diagrams/`](../diagrams/).
+
+## The documents
+
 Read in this order:
 
 | Doc | What it is |
