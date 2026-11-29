@@ -109,7 +109,11 @@ through the vault alphabetically.
 ### `knowledge-digest` — on, synthesis tier, weekly Mon 08:00
 Weekly synthesis of newly ingested sources with MOC (map-of-content)
 proposals. Agentic by default (read-only tools + managed-block writes, 8
-turns), degrading to a one-shot call.
+turns), degrading to a one-shot call. Covers everything ingested **since the
+last digest** (the last 7 days on its first run), so a Monday the machine was
+off does not lose that week — the next digest covers both. Writes
+`MOCs/Knowledge Digest <date>.md`, named for the day it was written; skips,
+with no model call, when nothing new was ingested.
 
 ### `compaction` — on, synthesis tier, weekly Sun 03:00
 Distils oversized notes into `axon:summary` blocks. Archive-first: the
