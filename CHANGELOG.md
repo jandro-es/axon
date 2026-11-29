@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.9.1] — 2026-11-29
+
+**Clear the queue.** One addition, aimed at a review queue that had grown to
+259 proposals because resolving them was one click each: link suggestions can
+now be accepted a group at a time. No schema change (stays v7), no new FR or
+ADR number, no new built-in automation (still 26). Nothing to do on upgrade.
+
 ### Added
 
 - **Accept a whole group of link suggestions at once.** The Review tab now
@@ -1519,7 +1526,8 @@ The initial feature-complete build, implemented in phases against
   `config get/set`. *(PDF ingestion, the api_key adapter and `config get/set`
   were implemented in 0.10.0.)*
 
-[Unreleased]: https://github.com/jandro-es/axon/compare/v1.9.0...HEAD
+[Unreleased]: https://github.com/jandro-es/axon/compare/v1.9.1...HEAD
+[1.9.1]: https://github.com/jandro-es/axon/releases/tag/v1.9.1
 [1.9.0]: https://github.com/jandro-es/axon/releases/tag/v1.9.0
 [1.8.1]: https://github.com/jandro-es/axon/releases/tag/v1.8.1
 [1.8.0]: https://github.com/jandro-es/axon/releases/tag/v1.8.0
