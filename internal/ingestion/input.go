@@ -24,6 +24,19 @@ type Input struct {
 	URL  string // canonical identifier stored in sources.url (http(s):// or file://path)
 	Host string // URL host, empty for local files
 	Path string // local filesystem path, empty for URLs
+
+	// private, when set, is a copy of Path that only this run can reach; see
+	// privateCopy. Bytes are read from openPath(), never from Path directly.
+	// Path stays the file's identity: its name, extension and source URL.
+	private string
+}
+
+// openPath is the path to read the input's bytes from.
+func (in Input) openPath() string {
+	if in.private != "" {
+		return in.private
+	}
+	return in.Path
 }
 
 // imageExts are the lowercase extensions classified as KindImage.

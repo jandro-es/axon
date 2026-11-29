@@ -57,7 +57,7 @@ profiles:
       # over your subscription and bills the API account. `axon doctor` checks for this.
 
     dashboard:
-      host: "127.0.0.1"                       # localhost only — never bind to 0.0.0.0
+      host: "127.0.0.1"                       # 127.0.0.1, localhost or ::1 — anything else is refused (the dashboard has no login)
       port: 7777
       # ask_enabled: true                     # dashboard Ask panel / POST /api/ask (ADR-023); set false to forbid browser-triggered token spend
       # capture_enabled: true                 # browser capture: POST /api/capture + served /capture page (ADR-024); set false to forbid browser vault writes
@@ -166,7 +166,7 @@ profiles:
       egress_allowlist: ["localhost", "*"]    # "*" = permissive (fine for personal); Claude Code handles its own egress
       ingest_domains_allow: ["*"]             # ingest from anywhere PUBLIC — loopback/private/link-local IPs are always refused (SSRF guard), even with "*"
       ingest_domains_deny: []
-      redaction_rules: []                     # regex patterns scrubbed from content BEFORE it reaches Claude
+      redaction_rules: []                     # Go regex patterns (no lookahead/lookbehind) scrubbed from content BEFORE it reaches Claude; a pattern that does not compile is refused at load
       allowed_automations: ["*"]              # allow-list gate; "*" = all permitted
 
     automations:

@@ -45,7 +45,9 @@ AXON_PROFILE=work axon init
 - **No fetching from the web unless a site is listed.** `ingest_domains` starts
   empty, so AXON fetches nothing until you add the sites you trust.
 - **Sensitive text is removed.** `redaction_rules` strip things like account
-  numbers before anything is stored or sent to a model.
+  numbers before anything is stored or sent to a model. If a rule is written
+  in a way AXON cannot use, AXON refuses to start and names the rule, instead
+  of quietly running without it.
 
 You can also stop AXON telling Claude about you at work; see
 [Memory](memory.md).

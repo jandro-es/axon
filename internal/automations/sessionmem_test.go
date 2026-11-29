@@ -253,3 +253,25 @@ func TestReadySessionsEndedImmediately(t *testing.T) {
 		t.Fatalf("legacy ready = %v, want %v", ready, want)
 	}
 }
+
+// session-distill sends transcript text to a model. With a redaction rule
+// that cannot compile it used to carry on with redaction switched off. It
+// must refuse instead: nothing sent, and the session left pending.
+func TestSessionDistillRefusesToRunWithABrokenRedactionRule(t *testing.T) {
+	rc, fake := newRC(t, nil)
+	rc.Config.Policy.RedactionRules = []string{`sk-[a-z]+`, `(?=broken)`}
+	p := writeTranscript(t, t.TempDir(), "s.jsonl")
+	seedPending(t, rc, "sess-redact", p, time.Hour)
+
+	_, err := (SessionDistill{}).Run(context.Background(), rc)
+	if err == nil || !strings.Contains(err.Error(), "redaction") {
+		t.Fatalf("err = %v, want a refusal naming redaction", err)
+	}
+	if fake.CallCount() != 0 {
+		t.Fatal("the transcript was sent to the model with redaction broken")
+	}
+	pending, _ := db.LoadPendingSessions(context.Background(), rc.DB)
+	if _, ok := pending["sess-redact"]; !ok {
+		t.Fatal("the session must stay pending for a later run")
+	}
+}

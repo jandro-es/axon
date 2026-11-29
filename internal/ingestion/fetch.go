@@ -340,7 +340,9 @@ func htmlEscape(s string) string {
 	return r.Replace(s)
 }
 
-// ReadFile reads a local file as an ingestion Document, capped at maxFetchBytes.
+// ReadFile reads a local file as an ingestion Document, capped at
+// maxFetchBytes. It follows symbolic links: this is the path for a file the
+// user named themselves.
 func ReadFile(path string) (*Document, error) {
 	info, err := os.Stat(path)
 	if err != nil {
@@ -354,6 +356,21 @@ func ReadFile(path string) (*Document, error) {
 		return nil, fmt.Errorf("open %q: %w", path, err)
 	}
 	defer fh.Close()
+	return readDocument(fh, path)
+}
+
+// ReadFileNoFollow is ReadFile for a path AXON found by itself (an inbox or
+// watched-folder sweep): a symbolic link is refused, in the open itself.
+func ReadFileNoFollow(path string) (*Document, error) {
+	fh, err := OpenNoFollow(path)
+	if err != nil {
+		return nil, err
+	}
+	defer fh.Close()
+	return readDocument(fh, path)
+}
+
+func readDocument(fh *os.File, path string) (*Document, error) {
 	body, err := io.ReadAll(io.LimitReader(fh, maxFetchBytes))
 	if err != nil {
 		return nil, fmt.Errorf("read %q: %w", path, err)

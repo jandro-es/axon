@@ -158,9 +158,14 @@ func sessionStart(ctx context.Context, deps Deps) (Result, error) {
 func renderIdentity(ctx context.Context, deps Deps) string {
 	var redact func(string) string
 	if len(deps.Redaction) > 0 {
-		if r, err := ingestion.NewRedactor(deps.Redaction); err == nil {
-			redact = func(s string) string { out, _ := r.Redact(s); return out }
+		r, err := ingestion.NewRedactor(deps.Redaction)
+		if err != nil {
+			// A rule that cannot compile must not mean "no redaction". This
+			// used to fall through with redact nil and inject the profile
+			// as-is, the opposite of what the comment above promised.
+			return ""
 		}
+		redact = func(s string) string { out, _ := r.Redact(s); return out }
 	}
 	block, err := identity.Render(ctx, deps.Vault, identity.RenderOptions{
 		MaxTokens:    deps.Memory.SessionTokenBudget(),

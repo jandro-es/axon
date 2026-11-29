@@ -3,7 +3,9 @@
 While AXON is running, its dashboard is at **<http://127.0.0.1:7777>**. The
 page is served by your own computer, cannot be reached from anywhere else, and
 holds no passwords or tokens. (The address and port are the `dashboard.host`
-and `dashboard.port` settings.)
+and `dashboard.port` settings. Because the dashboard has no login, AXON only
+accepts `127.0.0.1`, `localhost` or `::1` as the host, and will not start with
+anything else.)
 
 Everything on it updates by itself within a few seconds.
 

@@ -73,6 +73,18 @@ type IngestOptions struct {
 	// ForceMedia routes ANY http(s) URL through the caption path (the CLI
 	// `--media` flag), covering podcasts/Vimeo without host-sniffing.
 	ForceMedia bool
+	// NoFollowSymlinks refuses a local input that is a symbolic link. Set by
+	// callers that picked the path up themselves (the inbox and watch-folder
+	// sweep) rather than being handed it by the user: a link planted in a
+	// synced vault must not get its target read into the knowledge base. The
+	// CLI leaves it false; a link the user typed is theirs to follow.
+	//
+	// Text, PDF and image inputs are read through one no-follow open. An
+	// audio input has to be opened by name by an external transcriber, so it
+	// is first copied, through a no-follow open, to a private file, and the
+	// transcriber, the hash and the archive all work from that copy. The
+	// listed path is opened exactly once either way.
+	NoFollowSymlinks bool
 }
 
 // IngestResult summarises a run for the CLI/MCP and the event stream.
@@ -114,10 +126,23 @@ func (p *Pipeline) Ingest(ctx context.Context, arg string, opts IngestOptions) (
 		if !opts.AllowLocalFiles {
 			return res, fmt.Errorf("local-file ingestion of %q is not permitted on this path (agent-driven ingestion is URL-only)", arg)
 		}
+		if opts.NoFollowSymlinks {
+			if li, lerr := os.Lstat(in.Path); lerr == nil && li.Mode()&os.ModeSymlink != 0 {
+				return res, fmt.Errorf("%q %w", filepath.Base(in.Path), ErrSymlink)
+			}
+			if in.Kind == KindAudio {
+				private, cleanup, cerr := privateCopy(in.Path)
+				if cerr != nil {
+					return res, cerr
+				}
+				defer cleanup()
+				in.private = private
+			}
+		}
 	}
 
 	// Stage 2 — fetch / read.
-	doc, err := p.read(ctx, in)
+	doc, err := p.read(ctx, in, opts.NoFollowSymlinks)
 	if err != nil {
 		if in.Kind == KindMedia && errors.Is(err, ErrNoCaptions) {
 			return p.writeCapturedNote(in, "no captions available", "media")
@@ -239,7 +264,7 @@ func (p *Pipeline) Ingest(ctx context.Context, arg string, opts IngestOptions) (
 	return res, nil
 }
 
-func (p *Pipeline) read(ctx context.Context, in Input) (*Document, error) {
+func (p *Pipeline) read(ctx context.Context, in Input, noFollow bool) (*Document, error) {
 	switch in.Kind {
 	case KindURL:
 		return p.Fetcher.Fetch(ctx, in.URL)
@@ -257,7 +282,7 @@ func (p *Pipeline) read(ctx context.Context, in Input) (*Document, error) {
 		if p.STT == nil {
 			return nil, ErrNoSTT
 		}
-		st, serr := os.Stat(in.Path)
+		st, serr := os.Stat(in.openPath())
 		if serr != nil {
 			return nil, fmt.Errorf("read audio %q: %w", in.Path, serr)
 		}
@@ -267,12 +292,12 @@ func (p *Pipeline) read(ctx context.Context, in Input) (*Document, error) {
 		// Probe BEFORE transcribing: reading the duration off a finished
 		// transcript would mean the CPU was already spent, which is what the
 		// cap exists to prevent. (0, nil) means "unknown, proceed".
-		if d, perr := p.STT.Probe(ctx, in.Path); perr == nil && d > 0 {
+		if d, perr := p.STT.Probe(ctx, in.openPath()); perr == nil && d > 0 {
 			if limit := time.Duration(p.sttMaxMinutes()) * time.Minute; d > limit {
 				return nil, fmt.Errorf("%w: %s exceeds %s", ErrTooLong, d.Round(time.Second), limit)
 			}
 		}
-		tr, terr := p.STT.Transcribe(ctx, in.Path)
+		tr, terr := p.STT.Transcribe(ctx, in.openPath())
 		if terr != nil {
 			return nil, fmt.Errorf("transcribe %q: %w", filepath.Base(in.Path), terr)
 		}
@@ -280,6 +305,9 @@ func (p *Pipeline) read(ctx context.Context, in Input) (*Document, error) {
 		return &Document{URL: "file://" + in.Path, Body: []byte(tr.Text), FetchedAt: time.Now().UTC()}, nil
 	case KindFile, KindPDF, KindImage:
 		// All are local files; PDFs and images are parsed in the extract stage.
+		if noFollow {
+			return ReadFileNoFollow(in.Path)
+		}
 		return ReadFile(in.Path)
 	default:
 		return nil, fmt.Errorf("unsupported input kind %q", in.Kind)
@@ -379,11 +407,11 @@ func (p *Pipeline) writeNote(ctx context.Context, path string, enr Enrichment, c
 		// the transcript's. Matches the image intent above ("stable across
 		// re-ingests"): swapping whisper models changes the transcript, and
 		// that must not re-archive the same recording under a new name.
-		ab, rerr := os.ReadFile(in.Path)
+		ab, rerr := os.ReadFile(in.openPath())
 		if rerr != nil {
 			return fmt.Errorf("archive audio %q: %w", filepath.Base(in.Path), rerr)
 		}
-		if err := p.Vault.CopyFile(attachmentPath(config.ContentHash(string(ab)), in.Path), in.Path); err != nil {
+		if err := p.Vault.CopyFile(attachmentPath(config.ContentHash(string(ab)), in.Path), in.openPath()); err != nil {
 			return err
 		}
 	}
@@ -582,10 +610,10 @@ func (p *Pipeline) writeCapturedNote(in Input, reason, prefix string) (IngestRes
 	// A captured local file is archived too, so the recording is never lost
 	// just because it could not be transcribed (ADR-042, archive-never-delete).
 	if in.Path != "" {
-		if b, rerr := os.ReadFile(in.Path); rerr == nil {
+		if b, rerr := os.ReadFile(in.openPath()); rerr == nil {
 			// config.ContentHash, the same function the transcribed path uses,
 			// so one recording archives to ONE filename whichever route ran.
-			_ = p.Vault.CopyFile(attachmentPath(config.ContentHash(string(b)), in.Path), in.Path)
+			_ = p.Vault.CopyFile(attachmentPath(config.ContentHash(string(b)), in.Path), in.openPath())
 		}
 	}
 	res.NotePath = notePath
