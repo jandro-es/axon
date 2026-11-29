@@ -397,3 +397,22 @@ func TestSessionEndRecordsEnded(t *testing.T) {
 		t.Fatal("toggle off must not record")
 	}
 }
+
+// A redaction rule that cannot compile must not mean "no redaction". Config
+// loading now refuses such a rule, but if one ever reaches the hook (a config
+// built in code, a future loader) the profile must be withheld, not injected
+// with the names the owner asked to have removed.
+func TestSessionStartWithholdsProfileWhenARedactionRuleIsBroken(t *testing.T) {
+	deps, _ := testDeps(t)
+	deps.Redaction = []string{"Jandro", `(?=broken)`}
+	if _, err := identity.Generate(deps.Vault, identity.Values{Name: "Jandro", Date: "2026-06-28"}); err != nil {
+		t.Fatal(err)
+	}
+	ctx := sessionContext(t, deps)
+	if strings.Contains(ctx, "Jandro") {
+		t.Errorf("profile injected unredacted although a redaction rule is broken:\n%s", ctx)
+	}
+	if strings.Contains(ctx, "AXON profile") {
+		t.Errorf("identity block should be withheld entirely when redaction cannot be applied:\n%s", ctx)
+	}
+}

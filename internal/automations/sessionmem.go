@@ -88,9 +88,14 @@ func (s SessionDistill) Run(ctx context.Context, rc RunCtx) (RunResult, error) {
 
 	redact := func(t string) string { return t }
 	if len(rc.Config.Policy.RedactionRules) > 0 {
-		if r, rerr := ingestion.NewRedactor(rc.Config.Policy.RedactionRules); rerr == nil {
-			redact = func(t string) string { out, _ := r.Redact(t); return out }
+		r, rerr := ingestion.NewRedactor(rc.Config.Policy.RedactionRules)
+		if rerr != nil {
+			// Transcripts go to a model. A rule that cannot compile must stop
+			// the run, not switch redaction off; nothing has been changed yet,
+			// so every session stays pending.
+			return RunResult{}, fmt.Errorf("session-distill: refusing to send transcripts while redaction is broken: %w", rerr)
 		}
+		redact = func(t string) string { out, _ := r.Redact(t); return out }
 	}
 
 	seen := loadSessionSeen(ctx, rc)
