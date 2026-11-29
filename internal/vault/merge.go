@@ -204,17 +204,13 @@ func (v *FS) appendMerged(ctx context.Context, survivor, loser, loserBody string
 // extractManagedBlock returns the inner content of an axon:<name> managed block,
 // or "" if absent.
 func extractManagedBlock(body, name string) string {
-	start := "<!-- axon:" + name + ":start -->"
-	end := "<!-- axon:" + name + ":end -->"
-	_, after, found := strings.Cut(body, start)
-	if !found {
+	// Same locator as Patch: a reader that disagreed with the writer about
+	// where the block is would copy quoted prose into the real block.
+	span, found, err := locateManagedBlock(body, name)
+	if err != nil || !found {
 		return ""
 	}
-	inner, _, found := strings.Cut(after, end)
-	if !found {
-		return ""
-	}
-	return inner
+	return body[span.innerStart:span.innerEnd]
 }
 
 // zeroWidthSpace is inserted into axon managed-block markers to make them inert.

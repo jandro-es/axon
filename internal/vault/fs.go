@@ -376,22 +376,103 @@ func (v *FS) writeRaw(rel, content string) error {
 }
 
 // patchManagedBlock replaces (or appends) an axon:<block> managed region.
+//
+// The block is found by locateManagedBlock, not by searching for the marker
+// text: a note may mention a marker in prose or show one in a code example,
+// and replacing from such a mention to the real block's end marker deletes
+// everything in between.
 func patchManagedBlock(body, block, content string) (string, error) {
 	start := fmt.Sprintf("<!-- axon:%s:start -->", block)
 	end := fmt.Sprintf("<!-- axon:%s:end -->", block)
 	replacement := start + "\n" + content + "\n" + end
-	if i := strings.Index(body, start); i >= 0 {
-		j := strings.Index(body[i:], end)
-		if j < 0 {
-			return "", fmt.Errorf("unterminated managed block %q", block)
-		}
-		j += i + len(end)
-		return body[:i] + replacement + body[j:], nil
+	span, found, err := locateManagedBlock(body, block)
+	if err != nil {
+		return "", err
+	}
+	if found {
+		return body[:span.start] + replacement + body[span.end:], nil
 	}
 	if body != "" && !strings.HasSuffix(body, "\n") {
 		body += "\n"
 	}
 	return body + replacement + "\n", nil
+}
+
+// blockSpan holds the byte offsets of a managed block within a note body:
+// [start, end) covers both markers and the content, [innerStart, innerEnd)
+// the content lines between them.
+type blockSpan struct {
+	start, innerStart, innerEnd, end int
+}
+
+// locateManagedBlock finds the axon:<block> region. A marker counts only when
+// it is alone on its line (surrounding whitespace aside) and, for the start
+// marker, outside a fenced code block — every AXON writer emits markers that
+// way, while a marker inside a sentence, inline code or a fenced example is
+// the note talking ABOUT a block. Once a block has opened, its end is the
+// next own-line end marker regardless of fences: what sits inside the block
+// is content AXON wrote, and an unbalanced fence in a summary must not hide
+// the block's end.
+//
+// Two start markers for the same block are refused rather than guessed
+// between; a start with no end is an error, as before.
+func locateManagedBlock(body, block string) (span blockSpan, found bool, err error) {
+	start := fmt.Sprintf("<!-- axon:%s:start -->", block)
+	end := fmt.Sprintf("<!-- axon:%s:end -->", block)
+
+	inBlock := false
+	inFence, fenceTok := false, ""
+	for off := 0; off < len(body); {
+		lineEnd := len(body)
+		next := len(body)
+		if i := strings.IndexByte(body[off:], '\n'); i >= 0 {
+			lineEnd, next = off+i, off+i+1
+		}
+		line := body[off:lineEnd]
+		trimmed := strings.TrimSpace(line)
+		indent := len(line) - len(strings.TrimLeft(line, " \t"))
+
+		switch {
+		case inBlock:
+			if trimmed == end {
+				span.innerEnd = off
+				span.end = off + indent + len(end)
+				inBlock = false
+			}
+		case fenceMarker(trimmed) != "":
+			if tok := fenceMarker(trimmed); !inFence {
+				inFence, fenceTok = true, tok
+			} else if tok == fenceTok {
+				inFence, fenceTok = false, ""
+			}
+		case inFence:
+			// a marker shown inside a code example
+		case trimmed == start:
+			if found {
+				return blockSpan{}, false, fmt.Errorf("duplicate start marker for managed block %q: refusing to guess which block to replace", block)
+			}
+			found, inBlock = true, true
+			span.start = off + indent
+			span.innerStart = next
+		}
+		off = next
+	}
+	if inBlock {
+		return blockSpan{}, false, fmt.Errorf("unterminated managed block %q", block)
+	}
+	return span, found, nil
+}
+
+// fenceMarker returns the fence token a trimmed line opens or closes ("```" or
+// "~~~"), or "". A fence is closed only by the token that opened it.
+func fenceMarker(trimmed string) string {
+	switch {
+	case strings.HasPrefix(trimmed, "```"):
+		return "```"
+	case strings.HasPrefix(trimmed, "~~~"):
+		return "~~~"
+	}
+	return ""
 }
 
 // reassemble joins a raw frontmatter block (without fences) and a body back into
