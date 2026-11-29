@@ -130,7 +130,7 @@ transcript note → `action-extract` proposed `action "Send the migration plan b
 Friday" from [[…/standup]]` → accept wrote `- [ ] Send the migration plan by
 Friday` into that note's `axon:tasks` block. Every link was already shipped —
 B1 (FR-212/213), `action-extract` (1.2.5 T6/FR-169), the accept path
-(ADR-034). Documented in `docs/GUIDE.md`; no FR, no ADR, no code.
+(ADR-034). Documented in `docs/guide/capture.md`; no FR, no ADR, no code.
 
 **The meeting-shaped frontmatter half was deliberately NOT built**, and its
 open decision therefore stays open. Attendees/decisions enrichment is not the
@@ -223,7 +223,7 @@ and `01-Projects/Project Pulse.md` supplies the pulse the same way.
 **D3 needed no Go slice.** Both blockers closed the same day — FR-202 made
 `.axon/review-queue.md` readable, and E1's `orphan-report` (FR-204) renders
 orphans into a note — so D3 shipped as a **documented example recipe** in
-`axon.config.example.yaml` plus a `docs/GUIDE.md` walkthrough. Zero model
+`axon.config.example.yaml` plus a `docs/guide/recipes.md` walkthrough. Zero model
 calls, zero new code, no FR number: it is config and prose. Verified live —
 both sections compose, the nested `axon:actions` markers come back inert, the
 change-gate skips an unchanged re-run and re-arms on an input edit, and human

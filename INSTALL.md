@@ -79,7 +79,7 @@ ollama pull nomic-embed-text
 > **Not allowed to run Ollama** (e.g. a locked-down work Mac)? AXON can use
 > Apple's built-in on-device models instead — finish the install, then run
 > `axon configure embeddings apple --reindex`. Nothing is downloaded and no
-> server runs. Details in the [Guide §4](docs/GUIDE.md#4-configuration).
+> server runs. Details in the [Setup and settings](docs/guide/setup-and-settings.md).
 
 ### Step 4 — Install the claude tool and sign in
 
@@ -247,7 +247,7 @@ scheduled automations will warn in `axon doctor`.
 - **A warning about `ANTHROPIC_API_KEY`** — you have an API key set in your
   environment, which would silently switch Claude from your subscription to
   pay-per-use API billing. Remove it (the doctor message says how).
-- **Still stuck?** The [Guide's troubleshooting chapter](docs/GUIDE.md#16-troubleshooting)
+- **Still stuck?** The [troubleshooting page](docs/guide/troubleshooting.md)
   goes deeper, and logs live under `~/.axon/profiles/<profile>/logs/`.
 
 ## Keeping it current / removing it

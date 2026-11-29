@@ -33,6 +33,88 @@ to Go's embedded VCS info (see `cmd/axon/version.go`), so no build is an anonymo
 recorded in [CHANGELOG.md](CHANGELOG.md) — add an entry under `Unreleased` with
 your change.
 
+## Building and installing from source
+
+Most people should install a release (see [INSTALL.md](INSTALL.md)). Build from
+source when you are changing AXON, or want a build of `main`.
+
+### With `make` (build, install and wire up auto-start)
+
+First check your toolchain, then let one command build, install, and wire up
+auto-start:
+
+```bash
+git clone https://github.com/jandro-es/axon.git && cd axon
+make doctor         # check build + runtime deps (prints how to install any that are missing)
+make setup          # dispatches to the macOS (launchd) or Linux (systemd --user) installer
+```
+
+`make setup` is idempotent and verbose, and does the following:
+
+1. **Runs the dependency preflight** — Go (required), Node (optional, for the dashboard SPA), the `claude` CLI, and Ollama; anything missing is reported with the exact install command for your package manager. On macOS it offers to install Ollama via Homebrew.
+2. **Builds** the dashboard SPA + the `axon` binary and installs it to `/usr/local/bin/axon` (override with `--prefix DIR`; uses `sudo` only if the target isn't writable).
+3. **Scaffolds** `~/.axon/config.yaml` and `~/.axon/.env` (chmod 600) from the shipped examples. On the **first** run it offers to open the config so you can set your `vault_path`; re-run `make setup` after editing.
+4. **Prepares Ollama** — starts it at login (macOS `brew services`) and pulls your embedding model.
+5. **Runs `axon init`** to provision the profile (data dir, DB, vault scaffold, `.claude` wiring, first index).
+6. **Installs an auto-start service** — a launchd agent on macOS (`~/Library/LaunchAgents/com.axon.<profile>.plist`) or a `systemd --user` unit on Linux — so the daemon starts at login and restarts on crash, then verifies the dashboard answers.
+
+Useful flags (via `ARGS`, e.g. `make setup ARGS="--no-ollama"`): `--no-service` (skip auto-start), `--no-ollama` (manage Ollama yourself), `--profile NAME`, `--prefix DIR`, `--skip-build`.
+
+**Update** a from-source install after pulling new code (release installs just
+run `axon update`):
+
+```bash
+make update          # rebuild, swap the binary (with the version delta), re-run
+                     # axon init (DB migrations + wiring + dashboards), reload the daemon
+```
+
+It preserves your config, secrets, and SQLite DB, and lists any config settings the new version ships that you don't have yet (never applied silently).
+
+**Uninstall** everything with:
+
+```bash
+axon uninstall                 # stop + remove the daemon, service and binary; keep ~/.axon
+axon uninstall --purge         # also delete ~/.axon (typed confirmation) — your vault is never touched
+```
+
+(`make uninstall` remains for from-source installs.)
+
+### By hand
+
+```bash
+git clone https://github.com/jandro-es/axon.git
+cd axon
+
+# 1) Build the dashboard SPA (Node is needed only here, at build time)
+cd web && npm install && npm run build && cd ..
+
+# 2) Build the single binary (SPA is embedded via embed.FS)
+go build -o axon ./cmd/axon
+
+# 3) (optional) put it on your PATH
+sudo mv axon /usr/local/bin/      # or: cp axon ~/bin/
+```
+
+`go build` works even **without** the SPA build — the binary then serves a minimal
+fallback page until `web/dist` exists. Building the SPA gives you the full
+charts/graph dashboard.
+
+If `go build` fails on `embed all:dist`, the committed placeholder
+`web/dist/.gitkeep` is missing: build the SPA first (`cd web && npm run build`)
+or restore the placeholder.
+
+### Building the Companion app
+
+```bash
+make companion        # build and launch the dev build
+make companion-test   # AxonKit test suite
+make companion-release # Developer ID sign + notarise (needs credentials)
+```
+
+Source lives in `apps/companion/`. `CONTRACT.md` there is the frozen daemon API
+contract every decoder is tested against; `ENTITLEMENTS.md` records why the app
+is not sandboxed.
+
 ## Project layout
 
 ```
@@ -46,8 +128,9 @@ web/           the Vite + React + Recharts dashboard (built to web/dist, embedde
 apps/companion/ the macOS menu-bar app (SwiftPM, two targets: AxonKit + Companion;
                make companion / companion-test / companion-release; its API
                contract with the daemon is apps/companion/CONTRACT.md)
-docs/          PRD, architecture + ADRs, requirements, component specs, GUIDE.md,
-               and the COMMANDS/AUTOMATIONS/PROFILES references
+docs/          user docs: GUIDE.md (index) + guide/ (task pages), QUICKSTART,
+               GLOSSARY and the COMMANDS/AUTOMATIONS/PROFILES references
+docs/internal/ PRD, architecture + ADRs, requirements, component specs, roadmaps
 ```
 
 Dependency rule: `internal/config` is imported by everyone and imports nothing

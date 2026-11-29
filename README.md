@@ -63,6 +63,7 @@ On Linux or Windows, or if you want every step explained, use the full
 | Install on a Mac in 15 minutes | [Quickstart](docs/QUICKSTART.md) |
 | Install on Linux or Windows, update, or uninstall | [Install guide](INSTALL.md) |
 | Learn how to use each feature | [Guide](docs/GUIDE.md) |
+| Fix something that is not working | [Troubleshooting](docs/guide/troubleshooting.md) |
 | Look up a word you don't know | [Glossary](docs/GLOSSARY.md) |
 | See every command | [Command reference](docs/COMMANDS.md) |
 | See what each background job does, and doesn't do | [Automations](docs/AUTOMATIONS.md) |
