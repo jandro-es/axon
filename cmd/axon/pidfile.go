@@ -20,7 +20,7 @@ func pidFilePath(dataDir string) string {
 // failure to write must not stop the daemon from running.
 func writePidFile(dataDir string) (string, error) {
 	path := pidFilePath(dataDir)
-	if err := os.MkdirAll(dataDir, 0o755); err != nil {
+	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		return path, err
 	}
 	if err := os.WriteFile(path, []byte(strconv.Itoa(os.Getpid())+"\n"), 0o644); err != nil {

@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -14,6 +15,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/jandro-es/axon/internal/automations"
+	"github.com/jandro-es/axon/internal/core"
 	"github.com/jandro-es/axon/internal/dashboard"
 	"github.com/jandro-es/axon/internal/events"
 	"github.com/jandro-es/axon/internal/ingestion"
@@ -68,6 +70,17 @@ func newStartCmd(gf *globalFlags) *cobra.Command {
 			// come out 0600 root-owned and lock the real daemon out of them.
 			if err := checkNotRoot(deps.paths.DataDir, deps.paths.VaultPath); err != nil {
 				return err
+			}
+
+			// Close the data dir and database to other accounts. New installs
+			// are created that way; this repairs one made before they were.
+			// After the root refusal on purpose: never chmod as root. A
+			// failure is reported and does not stop the daemon, and doctor's
+			// data-permissions check keeps saying so.
+			if tightened, perr := core.SecureDataDir(deps.paths); perr != nil {
+				fmt.Fprintf(out, "%s could not tighten data dir permissions: %v\n", st.Yellow(ui.IconWarn), perr)
+			} else if len(tightened) > 0 {
+				fmt.Fprintf(out, "%s %s\n", st.Dim("permissions"), st.Dim("tightened: "+strings.Join(tightened, ", ")))
 			}
 
 			// Refuse to double-start: a second daemon on the same profile would

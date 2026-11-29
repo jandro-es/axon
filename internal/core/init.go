@@ -214,13 +214,24 @@ func dataDirStep(paths config.ResolvedPaths, p config.Profile) StepResult {
 		if _, err := os.Stat(d); err == nil {
 			continue
 		}
-		if err := os.MkdirAll(d, 0o755); err != nil {
+		// Owner-only: the index of every note, its snapshots, exports and
+		// logs live here (see datadir.go).
+		if err := os.MkdirAll(d, dataDirMode); err != nil {
 			return StepResult{"data-dir", StepFailed, fmt.Sprintf("create %s: %v", d, err)}
 		}
 		createdAny = true
 	}
-	if createdAny {
+	// An install made before the data dir was owner-only is repaired here
+	// too, so re-running init is enough to fix one.
+	tightened, terr := SecureDataDir(paths)
+	if terr != nil {
+		return StepResult{"data-dir", StepWarn, fmt.Sprintf("%s: could not tighten permissions: %v", paths.DataDir, terr)}
+	}
+	switch {
+	case createdAny:
 		return StepResult{"data-dir", StepDone, "created " + paths.DataDir}
+	case len(tightened) > 0:
+		return StepResult{"data-dir", StepDone, "tightened permissions: " + strings.Join(tightened, ", ")}
 	}
 	return StepResult{"data-dir", StepAlready, paths.DataDir}
 }

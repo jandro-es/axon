@@ -6,7 +6,9 @@ package db
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
+	"os"
 	"strings"
 
 	// Pure-Go SQLite (cgo-free transpilation of current SQLite, FTS5 built in)
@@ -34,6 +36,15 @@ func Open(path string) (*sql.DB, error) {
 	if path == MemoryDSN {
 		dsn = "file::memory:?" + strings.Join(pragmas, "&")
 	} else {
+		// Create the file ourselves, owner-only, before SQLite can. SQLite
+		// creates a missing database with the process umask (0644 on an
+		// ordinary machine) and gives the -wal and -shm files the main
+		// file's mode, so this one call decides all three. An existing
+		// database is left exactly as it is: tightening an old install is
+		// core.SecureDataDir's job, at start, where it can be reported.
+		if err := createOwnerOnly(path); err != nil {
+			return nil, fmt.Errorf("create sqlite %q: %w", path, err)
+		}
 		pragmas = append(pragmas, "_pragma=journal_mode(WAL)")
 		dsn = "file:" + path + "?" + strings.Join(pragmas, "&")
 	}
@@ -55,4 +66,18 @@ func Open(path string) (*sql.DB, error) {
 		return nil, fmt.Errorf("sqlite %q: foreign_keys pragma not applied (got %d, err %v)", path, fk, err)
 	}
 	return sqlDB, nil
+}
+
+// createOwnerOnly makes an empty file at path with mode 0600 if nothing is
+// there. An empty file is a valid new SQLite database. O_EXCL means a file
+// that already exists is never opened, truncated or re-moded here.
+func createOwnerOnly(path string) error {
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		if errors.Is(err, os.ErrExist) {
+			return nil
+		}
+		return err
+	}
+	return f.Close()
 }
