@@ -231,6 +231,11 @@ func find(ctx context.Context, v *vault.FS, id string) (Item, error) {
 // rule 2): Patch replaces only the managed region.
 func appendToLinksBlock(ctx context.Context, v *vault.FS, note, target string) error {
 	notePath := note + ".md"
+	if !v.Exists(notePath) {
+		// The common case for an old proposal, and the message reaches the
+		// owner as-is: say it plainly, without the vault's location on disk.
+		return fmt.Errorf("note %q no longer exists (moved or deleted since this was proposed)", note)
+	}
 	n, err := v.Read(ctx, notePath)
 	if err != nil {
 		return fmt.Errorf("accept target note: %w", err)

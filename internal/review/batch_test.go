@@ -115,6 +115,11 @@ func TestAcceptSectionKeepsGoingPastAFailure(t *testing.T) {
 	if len(res.Failed) != 1 || !strings.Contains(res.Failed[0].Line, "notes/gone") || res.Failed[0].Error == "" {
 		t.Fatalf("failed = %+v, want the one suggestion whose note is gone, with its error", res.Failed)
 	}
+	// The reason is shown to the owner in a toast: say what is wrong in their
+	// terms, without the vault's location on disk.
+	if e := res.Failed[0].Error; !strings.Contains(e, "notes/gone") || !strings.Contains(e, "no longer exists") || strings.Contains(e, v.Root()) {
+		t.Errorf("failure reason = %q, want a plain \"no longer exists\" naming the note, with no filesystem path", e)
+	}
 	if got := pendingIn(t, v, secA); got != 1 {
 		t.Errorf("%d pending in the section afterwards, want 1 (the failed one stays for the owner)", got)
 	}
