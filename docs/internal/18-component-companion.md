@@ -1,7 +1,7 @@
 # 18 — Component: Axon Companion (macOS menu-bar app)
 
 > **Status: first shipped 2026-08-16 as `companion-v0.1.0`; the current
-> release is `companion-v0.3.0` (2026-08-21)** — signed (Developer ID),
+> release is `companion-v0.3.1` (2026-11-29)** — signed (Developer ID),
 > notarised, stapled, hardened runtime, Sparkle auto-updates via the signed
 > appcast at `apps/companion/appcast/companion-appcast.xml`. This doc is a
 > pointer, not a spec: the product definition lives in
@@ -43,9 +43,10 @@ remains the product UI, and the daemon is fully operable without the app.
 
 `make companion`, `companion-test`, `companion-release`, `companion-appcast`;
 CI runs a `companion` job plus `companion-beta-sdk` (fails on any deprecation
-warning). Version pinned in `apps/companion/version.env`
-(`MARKETING_VERSION=0.1.0`, `BUILD_NUMBER=1`). Requires the Swift 6.2
-toolchain; targets macOS 26+.
+warning). The version and build number are pinned in
+`apps/companion/version.env` (`MARKETING_VERSION`, `BUILD_NUMBER`); the build
+number must rise with every release. Requires the Swift 6.2 toolchain; targets
+macOS 26+.
 
 ## Known QA debt (tracked in `docs/ISSUES.md`)
 
