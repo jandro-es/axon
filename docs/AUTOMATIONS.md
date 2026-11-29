@@ -149,6 +149,21 @@ behalf — no service reinstall, no config rewrite, no update. Each distinct
 remediation proposes **once**, not weekly; if the remediation itself changes,
 that is different work and proposes again. Capped at 5 per run.
 
+Doctor also checks **outcomes**, not only prerequisites, and those findings are
+filed the same way:
+- `automation-<name>` — an automation is failing: at least 3 of its last 10
+  completed runs (and at least 30%) failed in the last 60 days. The line quotes
+  the latest recorded error; the remediation is `axon run <name>`.
+- `automations-never-succeeded` — enabled automations with no successful run
+  after 30 days and 4 attempts, each with its latest skip reason. One line for
+  all of them: usually these are defaults you do not use, and the remedy is to
+  switch them off.
+- `review-queue` — at least 10 proposals have waited more than 30 days.
+- `embedding-coverage` — under 90% of chunks have a vector.
+
+Because each remediation proposes once, a problem you acknowledged and that
+later comes back is **not** filed a second time; `axon doctor` still shows it.
+
 ---
 
 ## GTD actions
