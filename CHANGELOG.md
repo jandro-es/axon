@@ -17,6 +17,15 @@ All notable changes to this project are documented here. The format is based on
   `install.sh`. A test reads the named script out of the repository and fails
   if it is ever one that cannot be piped. *Ships with the next Companion
   release; 0.3.0 still shows the old command.*
+- **Companion's wizard started Ollama in a way that did not last.** The
+  "Local embeddings" step showed
+  `brew install ollama && ollama serve & ollama pull nomic-embed-text`. The
+  lone `&` backgrounds everything before it, so the model pull could begin
+  before Ollama was installed; and a server started that way stops when the
+  Terminal window closes and is not there after a reboot. The step now shows
+  `brew install ollama && brew services start ollama && ollama pull
+  nomic-embed-text`, matching the install guide. *Also ships with the next
+  Companion release.*
 
 ### Changed
 
