@@ -76,6 +76,12 @@ func (c *Config) Validate() error {
 		if err := validateNotify(p); err != nil {
 			return fmt.Errorf("config validation failed: profile %q: %w", name, err)
 		}
+		if err := validateRedactionRules(p); err != nil {
+			return fmt.Errorf("config validation failed: profile %q: %w", name, err)
+		}
+		if err := validateDashboardHost(p.Dashboard); err != nil {
+			return fmt.Errorf("config validation failed: profile %q: %w", name, err)
+		}
 	}
 	return nil
 }
