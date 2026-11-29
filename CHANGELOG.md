@@ -6,6 +6,31 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Security
+
+- **The database is no longer readable by other accounts on the machine.**
+  `db.sqlite` holds the text of every note. SQLite created it with the
+  process umask, so on an ordinary machine it was `0644`, as were the `-wal`
+  and `-shm` files beside it (they take the main file's mode), inside a data
+  dir created `0755`. Any other account could read the whole index.
+  - New installs: the data dir and its `logs`, `exports` and `snapshots`
+    folders are created `0700`, and AXON creates the database file itself,
+    `0600`, before SQLite can.
+  - Existing installs are repaired by `axon start` (and by re-running
+    `axon init`), which says what it changed: the data dir to `0700`, the
+    three database files to `0600`. Permissions are only ever reduced, never
+    as root, and a failure is reported without stopping the daemon.
+  - New doctor check **`data-permissions`**: warns, with the `chmod` commands
+    as its fix, if the data dir or a database file is still readable by
+    others. Because it carries a fix, `self-check` files it for review too.
+  - **One case AXON will not repair by itself:** a `data_dir` that is your
+    home folder, the root of the disk, or a folder with the vault inside it.
+    Closing a folder that holds other things is not AXON's call. The database
+    files are still tightened; doctor warns about the folder and suggests
+    giving AXON a folder of its own.
+  - Not checked on Windows, where these mode bits do not describe who can
+    read a file.
+
 ## [1.9.2] — 2026-11-29
 
 **Fail closed.** A security release: three settings or inputs whose wrong

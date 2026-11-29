@@ -103,6 +103,15 @@ dashboard's **Review** tab (see
 whose suggestions you do not act on (`link-suggester`, `resurfacer`, and so
 on) so they stop adding to the pile.
 
+**`data-permissions` warns.**
+AXON's own folder, or the database in it, can be read by other accounts on
+your computer. The database holds the text of your notes, so it should be
+private to you. AXON fixes this by itself each time it starts, so a warning
+means it could not. Run the command shown under `↳ fix:`. If the warning says
+`data_dir` is your home folder or the folder your vault is in, AXON leaves
+that folder alone on purpose; give AXON a folder of its own instead, such as
+`~/.axon/profiles/personal`.
+
 ## Where the logs are
 
 AXON's log files are in `<data_dir>/logs/`: `daemon.out.log` and
