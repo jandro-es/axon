@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -28,6 +29,9 @@ const (
 type inboxEntry struct {
 	Name string
 	IsMD bool
+	// Refused is why capture will not touch this entry ("" = it will). Set
+	// for a symbolic link and for anything else that is not a regular file.
+	Refused string
 }
 
 // listInboxDir enumerates top-level inbox files, skipping README*, dotfiles
@@ -56,7 +60,20 @@ func listInboxDir(root string) ([]inboxEntry, error) {
 		if strings.EqualFold(stem, "README") {
 			continue
 		}
-		out = append(out, inboxEntry{Name: name, IsMD: strings.EqualFold(filepath.Ext(name), ".md")})
+		entry := inboxEntry{Name: name, IsMD: strings.EqualFold(filepath.Ext(name), ".md")}
+		// The inbox can be filled by something other than the owner: a vault
+		// shared through git or a sync service arrives with whatever is in
+		// it. A link is never followed out of it (`notes.txt -> ~/.ssh/id_rsa`
+		// would be read into the knowledge base), and a FIFO or device would
+		// hang the sweep. ReadDir reports the entry's own type, not its
+		// target's.
+		switch t := e.Type(); {
+		case t&os.ModeSymlink != 0:
+			entry.Refused = "it is a symbolic link, and AXON does not follow links in the inbox; replace it with the file itself"
+		case !t.IsRegular():
+			entry.Refused = "it is not a regular file"
+		}
+		out = append(out, entry)
 	}
 	return out, nil
 }
@@ -71,9 +88,11 @@ func inboxFingerprint(root string) (string, error) {
 	}
 	h := sha256.New()
 	for _, e := range entries {
-		st, err := os.Stat(filepath.Join(root, inboxDir, e.Name))
+		// Lstat: the entry's own size and time. For a regular file that is
+		// what Stat gave; for a link it avoids reaching through to the target.
+		st, err := os.Lstat(filepath.Join(root, inboxDir, e.Name))
 		if err != nil {
-			continue // raced away between ReadDir and Stat; next tick catches it
+			continue // raced away between ReadDir and Lstat; next tick catches it
 		}
 		fmt.Fprintf(h, "%s\x00%d\x00%d\n", e.Name, st.Size(), st.ModTime().UnixNano())
 	}
@@ -146,6 +165,24 @@ func (Capture) Run(ctx context.Context, rc RunCtx) (RunResult, error) {
 	)
 
 	for _, e := range entries {
+		if e.Refused != "" {
+			// Remembered like any other failure, so the owner is told once
+			// and not on every tick. The key is the name alone: nothing of
+			// the entry is opened to build it.
+			key := filepath.Join(root, inboxDir, e.Name) + "\x00refused"
+			if _, known := failures[key]; known {
+				skipped++
+				continue
+			}
+			if rc.DryRun {
+				changes = append(changes, fmt.Sprintf("would refuse %s: %s", e.Name, e.Refused))
+				continue
+			}
+			failed++
+			failures[key] = e.Refused
+			queue = append(queue, fmt.Sprintf("- [ ] capture FAILED: %s — %s", e.Name, e.Refused))
+			continue
+		}
 		if e.IsMD {
 			note, rerr := rc.Vault.Read(ctx, inboxDir+"/"+e.Name)
 			if rerr != nil {
@@ -193,7 +230,9 @@ func (Capture) Run(ctx context.Context, rc RunCtx) (RunResult, error) {
 			changes = append(changes, fmt.Sprintf("would ingest %s and archive the original", e.Name))
 			continue
 		}
-		res, ierr := pl.Ingest(ctx, abs, ingestion.IngestOptions{AllowLocalFiles: true})
+		// NoFollowSymlinks repeats the listing's refusal inside the open, in
+		// case the file was swapped for a link after it was listed.
+		res, ierr := pl.Ingest(ctx, abs, ingestion.IngestOptions{AllowLocalFiles: true, NoFollowSymlinks: true})
 		if ierr != nil {
 			failed++
 			failures[key] = captureErr(ierr, res.SkippedReason)
@@ -251,12 +290,18 @@ func enrichedPipeline(rc RunCtx, mode string) *ingestion.Pipeline {
 // fileCaptureKey identifies a dropped file for failure memory: path + content
 // hash, so an edited/replaced file is retried but an unchanged one is not.
 func fileCaptureKey(abs string) (string, error) {
-	data, err := os.ReadFile(abs)
+	// Never through a link, and streamed: this runs on every listed file
+	// before anything else looks at it.
+	f, err := ingestion.OpenNoFollow(abs)
 	if err != nil {
 		return "", err
 	}
-	sum := sha256.Sum256(data)
-	return abs + "\x00" + hex.EncodeToString(sum[:])[:16], nil
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", err
+	}
+	return abs + "\x00" + hex.EncodeToString(h.Sum(nil))[:16], nil
 }
 
 // archiveInboxFile moves an ingested original to <archive>/<YYYY-MM>/<name>

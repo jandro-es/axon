@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/jandro-es/axon/internal/config"
+	"github.com/jandro-es/axon/internal/ingestion"
 )
 
 // Watch-folder caps are code, not config (ADR-040).
@@ -132,7 +133,15 @@ func moveFile(src, dest string) error {
 	if !errors.Is(err, syscall.EXDEV) {
 		return fmt.Errorf("move %q: %w", filepath.Base(src), err)
 	}
-	in, err := os.Open(src)
+	return copyThenRemove(src, dest)
+}
+
+// copyThenRemove is moveFile's cross-filesystem fallback. The sweep refused
+// symlinks when it listed the folder; opening the source no-follow repeats
+// that here, so a file swapped for a link in between is not copied (and the
+// link is not removed).
+func copyThenRemove(src, dest string) error {
+	in, err := ingestion.OpenNoFollow(src)
 	if err != nil {
 		return fmt.Errorf("open %q: %w", filepath.Base(src), err)
 	}

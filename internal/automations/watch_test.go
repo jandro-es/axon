@@ -277,3 +277,50 @@ func TestCaptureUnchangedWithoutWatchFolders(t *testing.T) {
 		t.Fatal("an unchanged empty vault with no watch folders must skip")
 	}
 }
+
+// The watch sweep refuses symlinks when it lists a folder, but the copy
+// fallback (a watched folder on another volume) opened the source by name
+// afterwards. A file swapped for a link in between would have had its target
+// copied into the inbox.
+func TestCopyThenRemoveRefusesASymlinkSource(t *testing.T) {
+	dir := t.TempDir()
+	secret := filepath.Join(dir, "secret.txt")
+	if err := os.WriteFile(secret, []byte("PRIVATE"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "drop.txt")
+	if err := os.Symlink(secret, link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	dest := filepath.Join(t.TempDir(), "drop.txt")
+
+	if err := copyThenRemove(link, dest); err == nil {
+		t.Fatal("a symlink source was copied")
+	}
+	if _, err := os.Lstat(dest); !os.IsNotExist(err) {
+		t.Errorf("nothing should be left at the destination (err=%v)", err)
+	}
+	if b, err := os.ReadFile(secret); err != nil || string(b) != "PRIVATE" {
+		t.Errorf("the link's target must be untouched: %q, %v", b, err)
+	}
+	if _, err := os.Lstat(link); err != nil {
+		t.Errorf("the link itself should be left in place: %v", err)
+	}
+}
+
+func TestCopyThenRemoveMovesARegularFile(t *testing.T) {
+	src := filepath.Join(t.TempDir(), "a.txt")
+	if err := os.WriteFile(src, []byte("hello"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dest := filepath.Join(t.TempDir(), "a.txt")
+	if err := copyThenRemove(src, dest); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(dest); string(b) != "hello" {
+		t.Errorf("dest = %q", b)
+	}
+	if _, err := os.Lstat(src); !os.IsNotExist(err) {
+		t.Error("the source should be gone after a successful copy")
+	}
+}

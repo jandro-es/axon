@@ -73,6 +73,16 @@ type IngestOptions struct {
 	// ForceMedia routes ANY http(s) URL through the caption path (the CLI
 	// `--media` flag), covering podcasts/Vimeo without host-sniffing.
 	ForceMedia bool
+	// NoFollowSymlinks refuses a local input that is a symbolic link. Set by
+	// callers that picked the path up themselves (the inbox and watch-folder
+	// sweep) rather than being handed it by the user: a link planted in a
+	// synced vault must not get its target read into the knowledge base. The
+	// CLI leaves it false; a link the user typed is theirs to follow.
+	//
+	// Text, PDF and image inputs are refused in the open itself (O_NOFOLLOW).
+	// An audio input is handed to the transcriber by path, so it can only be
+	// checked before the hand-off.
+	NoFollowSymlinks bool
 }
 
 // IngestResult summarises a run for the CLI/MCP and the event stream.
@@ -114,10 +124,15 @@ func (p *Pipeline) Ingest(ctx context.Context, arg string, opts IngestOptions) (
 		if !opts.AllowLocalFiles {
 			return res, fmt.Errorf("local-file ingestion of %q is not permitted on this path (agent-driven ingestion is URL-only)", arg)
 		}
+		if opts.NoFollowSymlinks {
+			if li, lerr := os.Lstat(in.Path); lerr == nil && li.Mode()&os.ModeSymlink != 0 {
+				return res, fmt.Errorf("%q %w", filepath.Base(in.Path), ErrSymlink)
+			}
+		}
 	}
 
 	// Stage 2 — fetch / read.
-	doc, err := p.read(ctx, in)
+	doc, err := p.read(ctx, in, opts.NoFollowSymlinks)
 	if err != nil {
 		if in.Kind == KindMedia && errors.Is(err, ErrNoCaptions) {
 			return p.writeCapturedNote(in, "no captions available", "media")
@@ -239,7 +254,7 @@ func (p *Pipeline) Ingest(ctx context.Context, arg string, opts IngestOptions) (
 	return res, nil
 }
 
-func (p *Pipeline) read(ctx context.Context, in Input) (*Document, error) {
+func (p *Pipeline) read(ctx context.Context, in Input, noFollow bool) (*Document, error) {
 	switch in.Kind {
 	case KindURL:
 		return p.Fetcher.Fetch(ctx, in.URL)
@@ -280,6 +295,9 @@ func (p *Pipeline) read(ctx context.Context, in Input) (*Document, error) {
 		return &Document{URL: "file://" + in.Path, Body: []byte(tr.Text), FetchedAt: time.Now().UTC()}, nil
 	case KindFile, KindPDF, KindImage:
 		// All are local files; PDFs and images are parsed in the extract stage.
+		if noFollow {
+			return ReadFileNoFollow(in.Path)
+		}
 		return ReadFile(in.Path)
 	default:
 		return nil, fmt.Errorf("unsupported input kind %q", in.Kind)
