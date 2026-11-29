@@ -6,6 +6,44 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+
+- **The semantic index could stall for good while every run reported `ok`.**
+  `knowledge-reindex` sent every unembedded chunk to the embeddings provider
+  in one request. Ollama rejects an oversized embed request outright (HTTP
+  400 after its runner connection resets; observed at 3,634 chunks, 8.3 MB),
+  so past some backlog size that request could never succeed, nothing was
+  stored, and the backlog only grew — and the error was discarded, so the run
+  was recorded as successful. On a real vault this left 3,632 of 4,728 chunks (264 of 468
+  notes) invisible to semantic search, related notes and link suggestions for
+  about two months. Three changes:
+  - Chunks are embedded `embeddings.batch_size` at a time and each batch is
+    stored before the next request. That key was required by config validation
+    but never read. A batch that fails is skipped, not fatal, and a run stops
+    after three consecutive failures.
+  - `knowledge-reindex` **fails** when chunks are left without vectors, with
+    the provider's own error in the message. The notes mirror and link graph
+    are still rebuilt first. **Behaviour change:** a profile whose embeddings
+    provider is not running now shows a failed `knowledge-reindex` run instead
+    of a green one.
+  - The automation's change gate also fires while chunks await embedding, so a
+    backlog on an otherwise unchanged vault is retried on the next tick. This
+    is what lets an existing stalled index recover after upgrading.
+
+  `axon reindex --embeddings` and `axon configure embeddings` use the same
+  batched path. No schema change (stays v7), no new FR — `docs/05` step 10
+  already required batching.
+
+### Added
+
+- **`embedding-coverage` doctor check.** `axon doctor` compared nothing to
+  the index itself: it confirmed Ollama was installed and stayed green over a
+  mostly unembedded vault. The new check counts chunks against stored vectors
+  and warns below 90% coverage, with `axon run knowledge-reindex` as the fix.
+  A few pending chunks between runs are normal and stay `ok`. Because
+  `self-check` files a review item for any non-ok check that carries a fix, a
+  stalled index now reaches the Review tab without anyone running doctor.
+
 ## [1.8.1] — 2026-08-30
 
 **Updates find their way home again.** A patch release: no schema change

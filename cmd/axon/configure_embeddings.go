@@ -114,7 +114,7 @@ func switchEmbeddings(cmd *cobra.Command, gf *globalFlags, provider, model strin
 		}
 		defer deps.close()
 		return tui.Spin(out, "re-embedding index…", func() (string, error) {
-			re, err := core.ReembedPending(cmd.Context(), deps.db, deps.embedder, true)
+			re, err := core.ReembedPending(cmd.Context(), deps.db, deps.embedder, deps.profile.Embeddings.BatchSize, true)
 			if err != nil {
 				return "", err
 			}

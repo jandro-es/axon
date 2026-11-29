@@ -58,6 +58,15 @@ func (KnowledgeReindex) DetectChange(ctx context.Context, rc RunCtx) (Change, er
 		return Change{}, err
 	}
 	if fp == rc.LastCursor {
+		// The gate runs before Run, so it must also cover the embedding backlog:
+		// chunks left pending (provider down, a run cut short, an upgrade from a
+		// build that never drained them) would otherwise wait for an unrelated
+		// vault edit before being retried.
+		if rc.Embedder != nil {
+			if pending, perr := db.PendingEmbeddings(ctx, rc.DB); perr == nil && pending > 0 {
+				return Change{Changed: true, Reason: fmt.Sprintf("%d chunks awaiting embedding", pending), Cursor: fp}, nil
+			}
+		}
 		return Change{Changed: false, Reason: "vault unchanged since last index"}, nil
 	}
 	return Change{Changed: true, Reason: "vault content changed", Cursor: fp}, nil
@@ -75,13 +84,24 @@ func (KnowledgeReindex) Run(ctx context.Context, rc RunCtx) (RunResult, error) {
 		return RunResult{}, err
 	}
 	changes := []string{fmt.Sprintf("reindex: %d notes, %d links, %d unresolved", res.Notes, res.Links, res.BrokenWikilink)}
+	var embedErr error
 	if rc.Embedder != nil {
-		if re, eerr := core.ReembedPending(ctx, rc.DB, rc.Embedder, false); eerr == nil && re.Embedded > 0 {
+		re, eerr := core.ReembedPending(ctx, rc.DB, rc.Embedder, rc.Config.Embeddings.BatchSize, false)
+		if re.Embedded > 0 {
 			changes = append(changes, fmt.Sprintf("re-embedded %d pending chunks", re.Embedded))
 		}
+		embedErr = eerr
 	}
 	// Best-effort ANN index maintenance (ADR-025): never fail the reindex over it.
+	// Runs even after a partial embed so the vectors that were stored are indexed.
 	_ = core.RefreshVectorIndex(ctx, rc.DB, rc.Config.Retrieval)
+	if embedErr != nil {
+		// Chunks without vectors are invisible to semantic search, related notes
+		// and link suggestions. Reporting "ok" here is how an index went 77%
+		// unembedded unnoticed, so the run fails; the engine then keeps the old
+		// cursor and the next tick retries.
+		return RunResult{}, fmt.Errorf("indexed %d notes, but the semantic index is incomplete: %w", res.Notes, embedErr)
+	}
 	return RunResult{Summary: fmt.Sprintf("indexed %d notes, %d links", res.Notes, res.Links), Changes: changes}, nil
 }
 

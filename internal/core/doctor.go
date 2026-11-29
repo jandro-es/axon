@@ -178,6 +178,7 @@ func Doctor(cfg *config.Config, activeProfile string, extras ...Check) DoctorRep
 			checks = append(checks, portFreeCheck(p.Dashboard.Host, p.Dashboard.Port))
 			checks = append(checks, residencyCheck(p))
 			checks = append(checks, annIndexCheck(p, paths))
+			checks = append(checks, embeddingCoverageCheck(paths))
 			checks = append(checks, relatedCheck(p, paths))
 			checks = append(checks, memoryFactsCheck(paths))
 			checks = append(checks, actionsCheck(paths))
@@ -932,6 +933,54 @@ func annIndexCheck(p config.Profile, paths config.ResolvedPaths) Check {
 		return Check{Name: name, Status: StatusWarn, Detail: fmt.Sprintf("%d vectors indexed — set `retrieval.index: ann` and run `axon reindex` for faster search", vectors)}
 	}
 	return Check{Name: name, Status: StatusOK, Detail: fmt.Sprintf("brute-force search (%d vectors, threshold %d)", vectors, threshold)}
+}
+
+// minEmbeddingCoveragePct is the share of chunks that must have a stored vector
+// before embeddingCoverageCheck warns. Below 100 because chunks are normally
+// pending between an edit and the next knowledge-reindex run; a vault with more
+// than a tenth of its chunks unembedded is not "between runs", it is stalled.
+const minEmbeddingCoveragePct = 90
+
+// embeddingCoverageCheck reports how much of the index actually has vectors.
+// The prerequisite checks say whether the embedding provider is installed;
+// this one looks at the outcome, because a provider that is present but
+// failing leaves chunks invisible to semantic search, related notes and link
+// suggestions while every other check stays green. Read-only and tolerant — a
+// missing/unreadable DB is reported as ok and never fails doctor.
+func embeddingCoverageCheck(paths config.ResolvedPaths) Check {
+	const name = "embedding-coverage"
+	if _, err := os.Stat(paths.DBPath); err != nil {
+		return Check{Name: name, Status: StatusOK, Detail: "no database yet"}
+	}
+	d, err := sql.Open("sqlite", paths.DBPath)
+	if err != nil {
+		return Check{Name: name, Status: StatusOK, Detail: "database not readable; skipped"}
+	}
+	defer func() { _ = d.Close() }()
+	ctx := context.Background()
+
+	chunks, err := db.CountChunks(ctx, d)
+	if err != nil {
+		return Check{Name: name, Status: StatusOK, Detail: "chunks not counted; skipped"}
+	}
+	pending, err := db.PendingEmbeddings(ctx, d)
+	if err != nil {
+		return Check{Name: name, Status: StatusOK, Detail: "pending embeddings not counted; skipped"}
+	}
+	embedded := chunks - pending
+	switch {
+	case chunks == 0:
+		return Check{Name: name, Status: StatusOK, Detail: "no chunks indexed yet"}
+	case pending == 0:
+		return Check{Name: name, Status: StatusOK, Detail: fmt.Sprintf("all %d chunks embedded", chunks)}
+	case embedded*100 >= chunks*minEmbeddingCoveragePct:
+		return Check{Name: name, Status: StatusOK,
+			Detail: fmt.Sprintf("%d of %d chunks embedded (%d awaiting the next knowledge-reindex run)", embedded, chunks, pending)}
+	}
+	return Check{Name: name, Status: StatusWarn,
+		Detail: fmt.Sprintf("only %d of %d chunks embedded (%d%%) — semantic search, related notes and link suggestions cannot see the rest; check the embeddings provider is running",
+			embedded, chunks, embedded*100/chunks),
+		Fix: "axon run knowledge-reindex"}
 }
 
 // relatedCheck reports the related-notes surface (R8): whether the endpoint is
