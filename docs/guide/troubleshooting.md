@@ -12,6 +12,20 @@ If the dashboard does not load, run `axon start` and refresh the page.
 A setting is missing or not valid; the message names it. Compare your settings
 file with the example, `axon.config.example.yaml`.
 
+**AXON will not start after an update, and names a `redaction_rules` entry or
+`dashboard.host`.**
+From the release after 1.9.1, two settings that used to be accepted are
+refused, because a wrong value left you unprotected without saying so:
+
+- *A redaction rule that is not a valid pattern.* It used to be ignored, so
+  the text it was meant to remove was not removed. The message shows the rule.
+  The usual cause is a pattern copied from another tool: AXON's patterns
+  cannot use lookahead or lookbehind (`(?=…)`, `(?!…)`, `(?<=…)`, `(?<!…)`).
+  Rewrite the rule without them, or remove it.
+- *A `dashboard.host` other than `127.0.0.1`, `localhost` or `::1`.* The
+  dashboard has no login, so it must only be reachable from your own
+  computer. Set it back to `127.0.0.1`.
+
 **`axon doctor` warns about `ANTHROPIC_API_KEY`.**
 You have an API key set on your machine. On a subscription or enterprise
 sign-in, remove it: while it is set, Claude Code bills that key instead of

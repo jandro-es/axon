@@ -18,6 +18,10 @@ The `capture` automation then does two things for you, every five minutes:
 
 So the inbox empties itself.
 
+One thing it will not touch: a shortcut to a file somewhere else (a symlink).
+AXON never follows one out of the inbox. It leaves it where it is and tells
+you once, on the Review tab. Put the file itself in the inbox instead.
+
 ## Save something right now
 
 From Terminal:

@@ -6,6 +6,41 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Security
+
+Three settings or inputs whose wrong values used to fail open. **Two of these
+change what config AXON accepts:** a config that loaded before may now be
+refused at start, with a message naming the setting.
+
+- **A redaction rule that does not compile is refused at config load.** It
+  used to be dropped where it was used: the token chokepoint skipped the rule,
+  and the SessionStart hook and `session-distill` switched redaction off
+  altogether, so text the owner had marked as sensitive went to the model with
+  nothing said. `Config.Validate` now compiles every `policy.redaction_rules`
+  entry and names the one that fails, noting that Go patterns have no
+  lookahead or lookbehind (the usual reason a pasted pattern fails). The two
+  consumers also fail closed now, should a bad rule ever reach them another
+  way: the hook injects no profile, and `session-distill` fails the run and
+  leaves its sessions pending.
+- **`dashboard.host` must be loopback.** Only `127.0.0.1`, `localhost` and
+  `::1` are accepted, the same names the dashboard's own Host-header guard
+  answers to. The dashboard has no login; bound to `0.0.0.0` or a LAN address,
+  anything on the network that sent `Host: localhost` reached search, Ask and
+  the review and capture actions. There was no supported way to expose the
+  dashboard before, and there is none now.
+- **Capture no longer follows a symbolic link in the inbox.** A vault shared
+  through git or a sync service can arrive with one in it; `00-Inbox/notes.txt
+  -> ~/.ssh/id_rsa` was read, turned into a knowledge note, indexed, and (with
+  enrichment on) sent to a model. The sweep now refuses a link, and anything
+  else that is not a regular file, when it lists the inbox: the entry is left
+  in place and reported once as a failed capture. The refusal is repeated
+  inside the open (`O_NOFOLLOW`) for the hash and for text, PDF and image
+  reads, so a file swapped for a link after listing is not read either; the
+  watch-folder copy fallback opens its source the same way. `axon ingest
+  <path>` is unchanged: a link you name yourself is still followed.
+  **Limit:** an audio file is handed to the transcriber by path, so it is
+  checked before the hand-off but not in the open.
+
 ### Fixed
 
 - **Companion's first-run wizard showed an install command that could not
