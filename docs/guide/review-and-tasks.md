@@ -58,12 +58,13 @@ There are three places to see the list:
 Two optional automations, both off by default:
 
 - **`actions-review`** looks each week for open tasks with no date in notes you
-  have not touched for 30 days, and proposes moving each to "someday".
+  have not touched for 30 days (the `actions.stale_after_days` setting), and
+  proposes moving each to "someday".
 - **`action-extract`** reads recent notes for things you said you would do
   ("I'll send the deck Friday") and proposes them as tasks. This is the only
   part of the task features that uses Claude.
 
 Turning a meeting recording into tasks is covered in
-[Capturing things](capture.md#turn-a-meeting-recording-into-commitments).
+[Capturing things](capture.md#from-a-meeting-recording-to-a-to-do-list).
 
 [← Back to the guide](../GUIDE.md)

@@ -3,69 +3,92 @@
 How AXON keeps running without a Terminal window open, and how to take a copy
 of what it knows.
 
-## Running as a background service
+## Running in the background
 
-On macOS, `make setup` already installs and loads the launchd agent for you — this
-section is for doing it by hand or on Linux/Windows.
+AXON is meant to run all the time, quietly. Your operating system looks after
+that: it starts AXON when you log in and restarts it if it stops. The
+arrangement is called a *service*.
 
-For OS-supervised operation (auto-start, restart on failure), emit a service unit
-for your platform — launchd (macOS), systemd `--user` (Linux), Task Scheduler
-(Windows):
+**If you installed with the quickstart or the install guide, this is already
+done.** The rest of this section is for setting it up by hand, or for Linux
+and Windows.
 
 ```bash
-axon service print --env ~/.axon/.env     # preview the generated unit + its exact lifecycle commands
-axon service install --env ~/.axon/.env   # write it to the conventional location
-# then load it, e.g. on macOS:
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.axon.personal.plist
-# or on Linux:
-systemctl --user enable --now axon-personal.service
-
-axon service uninstall   # remove the unit
+axon service print --env ~/.axon/.env     # show the service file and the exact commands for your system
+axon service install --env ~/.axon/.env   # write the service file to its usual place
 ```
 
-`axon service print` lists the exact enable / start / stop commands for your
-platform, and `axon service install` prints the reload command as well, so you
-never have to remember them. Run either from the **installed** `axon` — a unit
-records the path of the binary that generated it.
+Then tell your system to load it:
 
-> **Rewriting a unit does not change a daemon that is already running it.**
-> launchd and systemd keep the job definition they parsed at load time, so a
-> regenerated unit sits on disk with no effect — and a *restart* re-runs the
-> daemon under the old environment, which is not the same thing as a reload.
-> After any `axon service install` on a machine where the daemon is up:
->
-> ```bash
-> # macOS — replace the loaded job, don't restart it
-> launchctl bootout gui/$(id -u)/com.axon.personal 2>/dev/null
-> launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.axon.personal.plist
-> # Linux — systemd only re-reads unit files after daemon-reload
-> systemctl --user daemon-reload && systemctl --user restart axon-personal.service
-> ```
->
-> From a source clone, `make reload` does this for you. `axon doctor`'s
-> `service-path` check asks the *running* daemon what it can resolve, so it
-> catches the case where a correct unit file sits beside a stale loaded job.
+```bash
+# Mac
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.axon.personal.plist
+# Linux
+systemctl --user enable --now axon-personal.service
+```
 
-Units are profile-scoped and carry the isolated `AXON_HOME` / `CLAUDE_CONFIG_DIR`
-plus the `--config` and `--env` paths, so the supervised daemon uses the right
-account, data dir **and secrets** even though launchd/systemd start it with an
-empty working directory (where a bare `.env` wouldn't be found). Pass the same
-`--env` you use elsewhere. Without a service, just run `axon start` in a terminal
-(Ctrl-C to stop).
+`axon service print` lists the exact start, stop and enable commands for your
+system, and `axon service install` prints the reload command too, so you do
+not need to remember them. To remove the service: `axon service uninstall`.
+
+Run these with the installed `axon`, because the service file records where
+the program that created it lives.
+
+On Windows the same commands produce a Task Scheduler entry.
+
+Without a service you can simply run `axon start` in a Terminal window and
+leave it open (`Ctrl-C` stops it).
+
+### After changing the service, reload it
+
+This catches people out. **Rewriting the service file does not change an AXON
+that is already running.** Your system keeps the settings it read when it
+first loaded the service, and a plain *restart* just starts AXON again with
+those old settings. After any `axon service install` on a machine where AXON
+is running, reload it:
+
+```bash
+# Mac: replace the loaded service, do not just restart it
+launchctl bootout gui/$(id -u)/com.axon.personal 2>/dev/null
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.axon.personal.plist
+
+# Linux
+systemctl --user daemon-reload && systemctl --user restart axon-personal.service
+```
+
+If you have the source code checked out, `make reload` does this for you.
+
+`axon doctor` has a check for exactly this (`service-path`): it asks the
+running AXON what it can find, so it notices when the service file is right
+but the running copy is still using old settings.
+
+### Why the service file names your profile
+
+Each service belongs to one profile. It records that profile's folders, its
+Claude account, and where its settings and secrets files are. That matters
+because a service starts with no "current folder", so it could not find those
+files by itself. Pass the same `--env` you use elsewhere.
 
 ## Backup and export
 
-The vault is already a portable, plain-Markdown backup. For a self-describing
-snapshot of *derived* state (stats, budget, recent activity):
+**Your vault is the backup.** It is ordinary Markdown files; copy the folder
+and you have everything that matters.
+
+AXON's own database is only an index built from your notes. To restore on a
+new machine, copy the vault back and run `axon init` and then `axon reindex`.
+
+If you also want a snapshot of the things AXON works out (statistics, budget,
+recent activity):
 
 ```bash
-axon export                       # → <data_dir>/exports/<timestamp>/
-axon export --out ~/axon-backup   # custom location
+axon export                       # into <data_dir>/exports/<timestamp>/
+axon export --out ~/axon-backup   # into a folder you choose
 ```
 
-Produces `manifest.json` (profile, schema version, vault path, counts, budget),
-`core-context.md` (a human summary) and `activity.json` (recent events). Because
-the vault is the source of truth, a full restore is: copy the vault back and run
-`axon init` + `axon reindex`.
+This writes three files:
+
+- `manifest.json` — the profile, vault location, counts and budget;
+- `core-context.md` — a readable summary;
+- `activity.json` — recent activity.
 
 [← Back to the guide](../GUIDE.md)

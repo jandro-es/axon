@@ -1,8 +1,12 @@
-# Writing your own automation (recipes)
+# Recipes: an automation of your own
 
-You don't need to write Go to add an automation. A **recipe** declares one as
-data in `config.yaml`: what to read, whether to ask a model, and where to put
-the result. Say you want a weekly digest of what changed in your reading:
+You do not need to be a programmer to add an automation. A **recipe**
+describes one in the settings file (`~/.axon/config.yaml`): what to read,
+whether to ask Claude, and where to put the result.
+
+## An example
+
+Say you want a weekly digest of what changed in your reading:
 
 ```yaml
 recipes:
@@ -25,56 +29,93 @@ automations:
   reading-digest: { enabled: true, schedule: "0 8 * * 1", model: routine, budget_tokens: 20_000 }
 ```
 
-Try it before scheduling it: `axon run reading-digest --dry-run` shows the
-token estimate and the file it would touch without writing, and
-`axon run reading-digest` does it for real. The recipe then appears in
-`axon automations` beside the built-ins.
+Try it before putting it on a timetable:
 
-**The pieces.** *Inputs* are the five things a recipe can read — a note
-(`note`), a hybrid search (`search`), recently-updated notes
-(`recent_notes`), notes nothing has touched in a long time (`stale_notes`),
-or the pages AXON has ingested (`sources`) — each given a name you reference
-as `{{name}}` in the
-template (`{{today}}` is always available). Use `prompt:` for one model call,
-or `render:` for a purely mechanical digest with **no model call at all**.
-*Output* is either a `block:` (AXON rewrites that one `axon:` section of the
-note and never touches the rest of the page) or `review: {}` (each output line
-becomes a review-queue item you accept or dismiss; accepting one just marks it
-noted — a recipe proposal never changes anything by itself).
+```bash
+axon run reading-digest --dry-run   # estimate the cost and show the file it would touch; change nothing
+axon run reading-digest             # do it for real
+```
 
-**What you get for free.** The model call goes through the same budget and
-ledger as everything else, so a recipe can't overspend. AXON hashes the
-resolved inputs, so a run where nothing changed makes no model call at all.
-`--dry-run` works. Budget pressure pauses recipes before it touches essential
-automations. And a recipe can only ever write its own managed block — your
-prose in the target note is safe, and so is every built-in's block (AXON
-refuses reserved names like `briefing` or `actions`, and won't target
-`.axon/`).
+The recipe then appears in `axon automations` next to the built-in ones.
 
-Recipes live in `config.yaml` rather than in your vault on purpose: nothing
-Claude can write reaches your config, so no automation can invent itself. If a
-recipe's name clashes with a built-in, AXON says so and refuses to start rather
-than quietly shadowing it. Full vocabulary and limits:
-section 5b of the [automation engine spec](../internal/06-component-automation-engine.md).
+## The parts
 
-**Recipes compose over other automations.** This is the part that makes them
-more capable than the five readers suggest: an automation's output is just a
-note, so pointing a `note` input at one inherits everything that automation
-renders. The shipped `weekly-review` example (see `axon.config.example.yaml`)
-is a GTD weekly review built entirely this way — reading
-`01-Projects/Actions.md` gives it the whole action board that
-`actions-consolidate` wrote (overdue, next actions, waiting-for, someday)
-without any actions reader existing, and reading `.axon/review-queue.md` gives
-it everything waiting on your decision. Zero model calls; it is pure
-composition. Enable `project-pulse` and `orphan-report` and you can add two
-more inputs for project momentum and disconnected notes.
+**Inputs: what the recipe reads.** There are five kinds:
 
-Two things to know when you compose this way. A `note` input reads the
-**whole** note, so the source's own title and headings come along — the result
-is useful rather than pretty, and you may want the render template to label
-each section. And a recipe **idles entirely** while any of its input notes is
-missing (the run log says `input note absent`), so add an input only once the
-automation that writes it is enabled: AXON waits rather than producing a
-half-review.
+| Input | Reads |
+|---|---|
+| `note` | one note |
+| `search` | the results of a search |
+| `recent_notes` | notes changed recently |
+| `stale_notes` | notes nothing has touched in a long time |
+| `sources` | the pages AXON has saved |
+
+You give each input a name and refer to it as `{{name}}`. `{{today}}` is
+always available.
+
+**What to do with them.** Use one of:
+
+- `prompt:` asks Claude once, with your wording.
+- `render:` just fills in a template. Claude is not involved at all.
+
+**Output: where the result goes.** Use one of:
+
+- `block:` AXON rewrites one marked section of a note and leaves the rest of
+  the page alone.
+- `review: {}` each line of the result becomes a suggestion on the Review tab.
+  Accepting one only marks it as seen; a recipe's suggestion never changes
+  anything by itself.
+
+## What you get without doing anything
+
+- **It cannot overspend.** A recipe's request to Claude goes through the same
+  budget and usage record as everything else.
+- **It skips when nothing changed.** If its inputs are the same as last time,
+  it does not ask Claude again.
+- **Dry runs work.**
+- **It is paused before anything essential** when you are near your limit.
+- **It can only write its own section.** Your writing in the target note is
+  safe, and so are the sections the built-in automations own. AXON refuses
+  reserved names such as `briefing` or `actions`, and will not write into
+  `.axon/`.
+
+## Why recipes live in the settings file
+
+Recipes are kept in `config.yaml`, not in your vault, on purpose. Nothing
+Claude writes can reach that file, so no automation can invent itself.
+
+If a recipe has the same name as a built-in automation, AXON says so and
+refuses to start, instead of quietly replacing it.
+
+The full list of options and limits is in section 5b of the
+[automation engine spec](../internal/06-component-automation-engine.md).
+
+## Building on other automations
+
+An automation's result is just a note, so a recipe can read it with a `note`
+input and build on it. That makes recipes more capable than the five inputs
+suggest.
+
+The `weekly-review` example in `axon.config.example.yaml` is a weekly review
+made entirely this way:
+
+- reading `01-Projects/Actions.md` gives it the whole task board that
+  `actions-consolidate` wrote (overdue, next, waiting, someday);
+- reading `.axon/review-queue.md` gives it everything waiting for your
+  decision.
+
+It does not use Claude at all. Switch on `project-pulse` and `orphan-report`
+and you can add two more inputs: how your projects are moving, and which notes
+are disconnected.
+
+Two things to know when you build this way:
+
+- **A `note` input reads the whole note**, title and headings included. The
+  result is useful more than pretty; you may want your template to label each
+  part.
+- **A recipe waits while any note it reads is missing.** The run log says
+  `input note absent`. So add an input only once the automation that writes
+  that note is switched on. AXON would rather wait than give you half a
+  review.
 
 [← Back to the guide](../GUIDE.md)

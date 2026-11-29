@@ -1,65 +1,64 @@
 # Searching and asking
 
-Two ways to get something back out of your vault: search for notes, or ask a
-question and get an answer built from them.
+Two ways to get something back out of your vault: **search** for notes, or
+**ask** a question and get an answer written from them.
 
 ## Search
 
-Search looks across everything, by the words you typed and by meaning:
+Search looks through everything in your vault. It matches the words you typed
+and also the meaning, so a note about the same idea in different words can
+still turn up.
 
 ```bash
 axon search "reciprocal rank fusion"
 axon search "vector databases" --top-k 5 --json
 ```
 
+`--top-k` sets how many results to show.
+
 On the dashboard, press `⌘K` to search from anywhere. The **Related** tab
-shows the notes most similar to one you pick; it uses no Claude tokens. See
-[the dashboard](dashboard.md).
+shows the notes most similar to one you pick; `axon related <note>` does the
+same from Terminal. None of these uses Claude. See
+[The dashboard](dashboard.md).
 
-## Ask your vault
+Matching by meaning needs every note to have been processed by the local
+model. If search seems to miss things, run `axon doctor` and look at the
+`embedding-coverage` line.
 
-`axon ask` answers a question **from your notes only** — grounded or silent:
+## Ask your notes a question
+
+`axon ask` answers a question **from your notes only**. If your notes do not
+contain the answer, it says so instead of making one up.
 
 ```bash
 axon ask "what did we decide about vector index sizing?"
 axon ask "summarise what I know about RRF" --json
 ```
 
-Retrieval builds a bounded context (`retrieval.top_k` / `max_context_tokens`);
-when nothing relevant is retrieved AXON refuses **without spending a token**.
-Otherwise one synthesis-tier call answers with `[[wikilink]]` citations, and a
-code-enforced contract guarantees every citation resolves to a note the
-retrieval actually returned — an unverifiable answer is reported as a refusal
-(with the retrieved sources listed so you can read them yourself). `NOT_FOUND`
-means your notes genuinely don't answer it. Over-budget asks follow the
-standard downgrade ladder (a cheaper tier still answers); every run is
-ledgered under operation `ask`.
+The **Ask** tab on the dashboard does the same thing.
 
-`axon ingest <url|path>` runs the pipeline: **policy check → fetch/read →
-extract main content → clean to Markdown → redact → hash (idempotency) →
-summarise → write a linked note in `03-Resources/Knowledge/` → chunk → embed →
-index**.
+How it works, and what you can rely on:
 
-![AXON knowledge ingestion pipeline](../diagrams/ingestion-pipeline.svg)
+- **It finds the relevant passages first.** If nothing in your vault is
+  relevant, AXON declines straight away, without using any of your Claude
+  allowance.
+- **Then Claude writes the answer once**, using the most capable model tier,
+  and names the notes it used as `[[links]]`.
+- **Every link is checked.** AXON verifies that each note named in the answer
+  is one it actually handed to Claude. An answer that cannot be verified is
+  shown as a refusal, with the passages it found listed so you can read them
+  yourself.
+- **`NOT_FOUND`** means your notes really do not answer the question.
+- **If your notes disagree with each other**, the answer starts with a
+  "Sources conflict" warning and cites both, preferring the newer one.
+- **If you are over budget**, a cheaper model answers instead of the question
+  being refused. Every question is recorded in the usage history as `ask`.
 
-```bash
-axon ingest https://example.com/article          # a URL
-axon ingest ./notes/meeting.md                    # a local Markdown/text file (CLI only)
-axon ingest ./papers/report.pdf                   # a local PDF (text extracted) (CLI only)
-axon ingest https://example.com/article --dry-run # show the intended note + token estimate, write nothing
-```
+Two settings control how much of your vault is handed to Claude for one
+question: `retrieval.top_k` (how many passages) and
+`retrieval.max_context_tokens` (the most text in total).
 
-- **Idempotent:** re-ingesting unchanged content is a no-op ("skipped").
-- **Redaction:** any text matching the profile's `redaction_rules` is scrubbed
-  **before** it is persisted or could reach the model — including the title.
-- **Suggested links** are written to `.axon/review-queue.md` for you to approve.
-- **Egress is policed:** only `ingest_domains_allow` hosts are fetched (the work
-  profile is deny-by-default); redirects are re-validated each hop.
-- Ingestion of **local files** is allowed from the CLI (you typed it) but refused
-  on the agent-driven MCP path, so a prompt-injected agent can't read your
-  `~/.ssh` into the vault.
-- **Transient failures retry** (429/5xx, network blips — twice with backoff);
-  a 401/403 or a page that turns out to be a **login screen fails loudly** with
-  a hint instead of writing a junk note.
+Getting material *into* the vault so that it can be searched and asked about
+is covered in [Capturing things](capture.md).
 
 [← Back to the guide](../GUIDE.md)
