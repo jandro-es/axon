@@ -364,10 +364,17 @@ func (v *FS) writeRaw(rel, content string) error {
 // text: a note may mention a marker in prose or show one in a code example,
 // and replacing from such a mention to the real block's end marker deletes
 // everything in between.
+//
+// The content is made inert first (neutralizeMarkers). Block content comes
+// from models and fetched pages; a live end marker in it would close the block
+// early and put the rest in the note's prose, and a live start marker would
+// forge a second block. This used to be each caller's job and one caller in
+// twenty-two did it, so the guarantee lives here: what is patched into a block
+// stays in that block.
 func patchManagedBlock(body, block, content string) (string, error) {
 	start := fmt.Sprintf("<!-- axon:%s:start -->", block)
 	end := fmt.Sprintf("<!-- axon:%s:end -->", block)
-	replacement := start + "\n" + content + "\n" + end
+	replacement := start + "\n" + neutralizeMarkers(content) + "\n" + end
 	span, found, err := locateManagedBlock(body, block)
 	if err != nil {
 		return "", err

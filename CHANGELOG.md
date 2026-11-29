@@ -32,6 +32,14 @@ exploited. Each was reproduced by a test before it was fixed.
   The run is now confined, by the tool server it spawns, to `axon:summary` in
   the note being compacted (`axon mcp --write-path/--write-marker`). An
   agentic run that asks for a write tool without declaring a scope is refused.
+- **Block content could leave its block.** Text patched into a managed block
+  was written as given, so content containing a live `axon:` end marker
+  closed the block early — the rest landed in the note's own prose, and a
+  start marker in it forged a second block. This also let a scoped run write
+  outside its one permitted block within the same note. Neutralising such
+  markers was each caller's job and only one caller did it; `vault.Patch` now
+  does it for every caller, and `daily_append` does it for appended text.
+  Found by an automated review of the previous change, after it was pushed.
 - **Three ways past the MCP system-path guard.** `daily_append` built its path
   from an unvalidated date (`../.claude/CLAUDE` appended to
   `.claude/CLAUDE.md`); the guard lower-cased names instead of folding them as
