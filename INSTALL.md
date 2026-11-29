@@ -2,8 +2,10 @@
 
 This guide gets you from a clean machine to a running AXON in about **15
 minutes**. The first part assumes no terminal experience: every step is one
-action, says what it does, and shows what success looks like. Developers can
-jump to the [fast path](#fast-path-for-developers) at the bottom.
+action, says what it does, and shows what success looks like. On a Mac and in
+a hurry? The [quickstart](docs/QUICKSTART.md) is the same route with less
+explanation. Developers can jump to the
+[fast path](#fast-path-for-developers) at the bottom.
 
 > **Your notes are safe.** Your Obsidian vault is plain Markdown and is
 > **never** modified by install, update, or uninstall. Everything AXON derives
@@ -162,8 +164,10 @@ the terminal and refresh.)
 **Axon Companion** puts AXON's status, budgets and controls in your Mac's menu
 bar, with a guided first-run tour.
 
-1. Download `Axon-<version>.zip` from the
-   [latest release](https://github.com/jandro-es/axon/releases/latest).
+1. On the [releases page](https://github.com/jandro-es/axon/releases), find
+   the newest release named **Axon Companion** and download its
+   `Axon-<version>.zip`. (The Companion has its own releases; the release
+   marked "Latest" is usually AXON itself and does not contain the app.)
 2. Double-click the zip, then drag **Axon.app** into your **Applications**
    folder.
 3. Open it. The app is signed and notarised by Apple's process, so it opens
@@ -182,11 +186,17 @@ needs a long-lived token created once:
 claude setup-token
 ```
 
-**You should see:** a browser confirmation, then a line beginning
-`CLAUDE_CODE_OAUTH_TOKEN=`. Put that line into the file `~/.axon/.env` (Step 5
-created it), or re-run `axon setup` which offers to store it for you. Without
-this, interactive use works fine but scheduled automations will warn in
-`axon doctor`.
+**You should see:** a browser confirmation, then a long code printed in the
+terminal. It works like a password, so keep it to yourself. Step 5 created a
+settings file with a place for it; open that file in TextEdit:
+
+```
+open -e ~/.axon/.env
+```
+
+Find the line `CLAUDE_CODE_OAUTH_TOKEN=`, paste the code straight after the
+`=`, then save and close. Without this, interactive use works fine but
+scheduled automations will warn in `axon doctor`.
 
 ---
 
@@ -238,7 +248,7 @@ this, interactive use works fine but scheduled automations will warn in
   environment, which would silently switch Claude from your subscription to
   pay-per-use API billing. Remove it (the doctor message says how).
 - **Still stuck?** The [Guide's troubleshooting chapter](docs/GUIDE.md#16-troubleshooting)
-  goes deeper, and logs live under `~/.axon/<profile>/logs/`.
+  goes deeper, and logs live under `~/.axon/profiles/<profile>/logs/`.
 
 ## Keeping it current / removing it
 

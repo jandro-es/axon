@@ -643,6 +643,8 @@ The standard automations (each toggleable in config, gated by `allowed_automatio
 | `actions-review` | no | Weekly sweep for open, undated actions in notes untouched for `actions.stale_after_days` (30): proposes each to the review queue once; accepting tags it `#someday`. Off by default. |
 | `action-extract` | yes | Extracts implicit commitments ("I'll send the deck Friday") from recent notes to the review queue; accepting writes a real checkbox into the source note's `axon:tasks` block, which the actions index parses. Off by default — the only token spender in the actions feature. |
 | `deep-research` | yes | Weekly: a `#deep`-tagged question with seed URLs in `03-Resources/Research Questions.md` has its sources fetched through the normal ingestion pipeline (egress policy, redaction, dedup), then one closed-book synthesis call writes a cited report under `03-Resources/Research/`. Bounded by `research.max_fetches`/`research.budget_tokens`; denied hosts are never fetched. Off by default, personal-profile only. |
+| `orphan-report` | no | Weekly report of disconnected notes (no links in or out) and notes untouched for 180 days, written to `03-Resources/Vault Health.md`. Reports only — it proposes nothing. Off by default. |
+| `self-check` | no | Weekly: turns `axon doctor` findings that come with a fix into review-queue items. Accepting one only acknowledges it — AXON never applies a system change itself. Off by default. |
 
 The complete per-automation reference — including what each automation
 deliberately does *not* do — is `docs/AUTOMATIONS.md`.

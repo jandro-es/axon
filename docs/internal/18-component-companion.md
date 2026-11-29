@@ -1,6 +1,7 @@
 # 18 — Component: Axon Companion (macOS menu-bar app)
 
-> **Status: shipped 2026-08-16 as `companion-v0.1.0`** — signed (Developer ID),
+> **Status: first shipped 2026-08-16 as `companion-v0.1.0`; the current
+> release is `companion-v0.3.0` (2026-08-21)** — signed (Developer ID),
 > notarised, stapled, hardened runtime, Sparkle auto-updates via the signed
 > appcast at `apps/companion/appcast/companion-appcast.xml`. This doc is a
 > pointer, not a spec: the product definition lives in

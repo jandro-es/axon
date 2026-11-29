@@ -6,6 +6,28 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- **Documentation reorganised for people who are not building AXON.**
+  - `README.md` is now a short, plain-language page: what AXON does for you,
+    what stays true about your notes, what you need, and where to go next. The
+    architecture overview and the long document table it used to carry are in
+    `docs/internal/README.md`.
+  - New **[Mac quickstart](docs/QUICKSTART.md)** and
+    **[glossary](docs/GLOSSARY.md)**.
+  - The build contract and plans — docs `00`–`21`, `superpowers/` and
+    `archive/` — moved to `docs/internal/`. **Links to those files from
+    outside the repository will need the new path.**
+  - Corrected statements that had gone stale: the README's automation count
+    and Companion version; `SECURITY.md` describing AXON as pre-1.0; the
+    guide's automation table missing `orphan-report` and `self-check`; the
+    automations reference counting eight no-model automations where its own
+    table lists twelve; and three in the install guide — the Companion
+    download link (it pointed at the latest AXON release, which does not
+    contain the app), a claim that `axon setup` offers to store the Claude
+    token (it does not; the step now shows how to paste it), and the log
+    folder path.
+
 ## [1.9.1] — 2026-11-29
 
 **Clear the queue.** One addition, aimed at a review queue that had grown to
